@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Poker — Host</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="host-body">
+    <div id="toast" class="toast hidden"></div>
+    <div id="warning" class="warning hidden"></div>
+
+    <header class="topbar host-topbar">
+      <div class="topinfo">
+        <span id="roomCode" class="chip-pill big-pill"></span>
+        <span id="blinds" class="chip-pill"></span>
+        <span id="gameType" class="chip-pill"></span>
+      </div>
+      <div class="host-controls">
+        <button id="startBtn" class="btn primary tiny">Start</button>
+        <button id="pauseBtn" class="btn tiny">Pause</button>
+        <button id="endBtn" class="btn fold tiny">End Game</button>
+        <button id="adminToggle" class="btn warn tiny">Admin Panel</button>
+      </div>
+    </header>
+
+    <!-- QR / share -->
+    <section id="shareBox" class="share">
+      <div id="qrcode"></div>
+      <div class="share-text">
+        <p>Room PIN set at creation. Share this link or PIN with friends:</p>
+        <code id="shareLink"></code>
+      </div>
+    </section>
+
+    <!-- GAME VIEW (mirrors player) -->
+    <main id="gameView">
+      <section class="potline">
+        <div class="pot" id="potDisplay">Pot: 0</div>
+        <div id="stageLabel" class="stage"></div>
+      </section>
+      <section class="community" id="community"></section>
+      <section class="table" id="table"></section>
+      <section id="showdownBox" class="showdown hidden"></section>
+
+      <footer class="action-dock host-dock">
+        <div class="myhole" id="myHole"></div>
+        <div class="my-meta"><span id="myStack" class="chip-pill"></span></div>
+        <div id="actionButtons" class="actions hidden">
+          <button id="foldBtn" class="btn fold">Fold</button>
+          <button id="checkCallBtn" class="btn call">Check</button>
+          <button id="raiseToggle" class="btn raise">Raise</button>
+        </div>
+        <div id="raisePanel" class="raise-panel hidden">
+          <div class="raise-row">
+            <button class="btn tiny" id="minRaiseBtn">Min</button>
+            <input type="range" id="raiseSlider" />
+            <button class="btn tiny" id="allInBtn">All-In</button>
+          </div>
+          <div class="raise-row">
+            <input type="number" id="raiseInput" />
+            <button class="btn raise" id="confirmRaise">Raise to</button>
+            <button class="btn tiny" id="cancelRaise">✕</button>
+          </div>
+        </div>
+        <div id="waitMsg" class="wait hidden"></div>
+        <div class="log hostlog" id="log"></div>
+      </footer>
+    </main>
+
+    <!-- ADMIN PANEL -->
+    <main id="adminView" class="admin hidden">
+      <h2>Admin Panel</h2>
+
+      <section class="admin-section">
+        <h3>Blinds</h3>
+        <div class="row">
+          <label>Small<input id="aSB" type="number" min="1" /></label>
+          <label>Big<input id="aBB" type="number" min="1" /></label>
+          <button id="setBlindsBtn" class="btn primary">Set</button>
+        </div>
+      </section>
+
+      <section class="admin-section">
+        <h3>Pending Rebuys</h3>
+        <div id="rebuyQueue" class="rebuy-queue"><em>None</em></div>
+      </section>
+
+      <section class="admin-section">
+        <h3>Overrule Last Showdown</h3>
+        <div id="overruleBox"><em>No hand available to overrule.</em></div>
+      </section>
+
+      <section class="admin-section">
+        <h3>Players</h3>
+        <div id="playerMgmt" class="player-mgmt"></div>
+      </section>
+
+      <section class="admin-section">
+        <h3>$ Ledger</h3>
+        <table class="ledger" id="ledger">
+          <thead>
+            <tr><th>Player</th><th>Bought In</th><th>Chip Value</th><th>Net</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs/qrcode.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="client.js"></script>
+    <script>
+      initHostView();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Poker — Join or Create</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="landing">
+    <div class="card">
+      <h1>♠ Home Poker ♥</h1>
+
+      <div id="tabs" class="tabs">
+        <button class="tab active" data-tab="join">Join Game</button>
+        <button class="tab" data-tab="create">Create Game</button>
+      </div>
+
+      <!-- JOIN -->
+      <form id="joinForm" class="panel">
+        <label>Your Name<input id="joinName" maxlength="16" required /></label>
+        <label>Room PIN<input id="joinPin" inputmode="numeric" required /></label>
+        <button type="submit" class="btn primary big">Join Table</button>
+        <p class="err" id="joinErr"></p>
+      </form>
+
+      <!-- CREATE -->
+      <form id="createForm" class="panel hidden">
+        <label>Your Name<input id="cName" maxlength="16" required /></label>
+        <label>Game Type
+          <select id="cType">
+            <option value="holdem">Texas Hold'em (No-Limit)</option>
+            <option value="omaha">Omaha</option>
+          </select>
+        </label>
+        <div class="row">
+          <label>Small Blind<input id="cSB" type="number" value="5" min="1" /></label>
+          <label>Big Blind<input id="cBB" type="number" value="10" min="1" /></label>
+        </div>
+        <label>Starting Stack (chips)<input id="cStack" type="number" value="1000" min="1" /></label>
+        <label>Chips per $1<input id="cRate" type="number" value="100" min="1" /></label>
+        <label>Room PIN<input id="cPin" inputmode="numeric" required /></label>
+        <button type="submit" class="btn primary big">Create Table</button>
+        <p class="err" id="createErr"></p>
+      </form>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="client.js"></script>
+    <script>
+      // Tab switching
+      document.querySelectorAll('.tab').forEach((t) => {
+        t.onclick = () => {
+          document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
+          t.classList.add('active');
+          const tab = t.dataset.tab;
+          document.getElementById('joinForm').classList.toggle('hidden', tab !== 'join');
+          document.getElementById('createForm').classList.toggle('hidden', tab !== 'create');
+        };
+      });
+
+      const socket = io();
+
+      document.getElementById('joinForm').onsubmit = (e) => {
+        e.preventDefault();
+        const name = document.getElementById('joinName').value.trim();
+        const pin = document.getElementById('joinPin').value.trim();
+        socket.emit('room:join', { name, pin }, (res) => {
+          if (!res.ok) {
+            document.getElementById('joinErr').textContent = res.error;
+            return;
+          }
+          saveSession(res.playerId, res.token, false);
+          location.href = 'player.html';
+        });
+      };
+
+      document.getElementById('createForm').onsubmit = (e) => {
+        e.preventDefault();
+        const data = {
+          name: document.getElementById('cName').value.trim(),
+          gameType: document.getElementById('cType').value,
+          smallBlind: document.getElementById('cSB').value,
+          bigBlind: document.getElementById('cBB').value,
+          startingStack: document.getElementById('cStack').value,
+          rate: document.getElementById('cRate').value,
+          pin: document.getElementById('cPin').value.trim(),
+        };
+        socket.emit('room:create', data, (res) => {
+          if (!res.ok) {
+            document.getElementById('createErr').textContent = res.error;
+            return;
+          }
+          saveSession(res.playerId, res.token, true);
+          location.href = 'host.html';
+        });
+      };
+    </script>
+  </body>
+</html>

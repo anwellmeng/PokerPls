@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Poker — Player</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="player-body">
+    <div id="toast" class="toast hidden"></div>
+
+    <header class="topbar">
+      <div class="topinfo">
+        <span id="roomCode" class="chip-pill"></span>
+        <span id="blinds" class="chip-pill"></span>
+        <span id="gameType" class="chip-pill"></span>
+      </div>
+      <button id="sitoutBtn" class="btn tiny">Sit Out</button>
+    </header>
+
+    <main id="game">
+      <section class="potline">
+        <div class="pot" id="potDisplay">Pot: 0</div>
+        <div id="stageLabel" class="stage"></div>
+      </section>
+
+      <section class="community" id="community"></section>
+
+      <section class="table" id="table"></section>
+
+      <section id="showdownBox" class="showdown hidden"></section>
+
+      <div class="log-toggle" id="logToggle">Action Log ▾</div>
+      <section class="log hidden" id="log"></section>
+    </main>
+
+    <footer class="action-dock">
+      <div class="myhole" id="myHole"></div>
+      <div class="my-meta">
+        <span id="myStack" class="chip-pill"></span>
+        <button id="rebuyBtn" class="btn tiny">Request Rebuy</button>
+        <button id="revealBtn" class="btn tiny hidden">Reveal Cards</button>
+      </div>
+      <div id="actionButtons" class="actions hidden">
+        <button id="foldBtn" class="btn fold">Fold</button>
+        <button id="checkCallBtn" class="btn call">Check</button>
+        <button id="raiseToggle" class="btn raise">Raise</button>
+      </div>
+      <div id="raisePanel" class="raise-panel hidden">
+        <div class="raise-row">
+          <button class="btn tiny" id="minRaiseBtn">Min</button>
+          <input type="range" id="raiseSlider" />
+          <button class="btn tiny" id="allInBtn">All-In</button>
+        </div>
+        <div class="raise-row">
+          <input type="number" id="raiseInput" />
+          <button class="btn raise" id="confirmRaise">Raise to</button>
+          <button class="btn tiny" id="cancelRaise">✕</button>
+        </div>
+      </div>
+      <div id="waitMsg" class="wait hidden"></div>
+    </footer>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="client.js"></script>
+    <script>
+      initPlayerView();
+    </script>
+  </body>
+</html>
