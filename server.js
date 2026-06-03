@@ -25,6 +25,7 @@
  *   admin:sitout     {playerId, sitOut:boolean}
  *   admin:kick       {playerId}
  *   admin:overrule   {winnerIds:[...]}          (host picks correct winner(s))
+ *   admin:transferHost {toPlayerId}             (transfer host role to another player)
  *
  * SERVER -> CLIENT
  *   game:state       <full state tailored to recipient>  (broadcast per-socket)
@@ -56,6 +57,8 @@ const PORT = process.env.PORT || 3000;
 
 const { makeDeck, shuffle, combinations, eval5, compareScore, bestHand } = require('./lib/poker-logic');
 const engine = require('./lib/game-engine');
+const persistence = require('./lib/persistence');
+persistence.ensureDataDir();
 
 /* ===========================================================================
  * GAME STATE
@@ -135,7 +138,7 @@ function genToken() {
   return crypto.randomBytes(16).toString('hex');
 }
 
-const tokens = {}; // playerId -> token (for reconnect auth)
+let tokens = persistence.loadTokens(); // playerId -> token (for reconnect auth)
 
 function findPlayer(id) {
   return game ? game.players.find((p) => p.id === id) : null;
@@ -507,6 +510,7 @@ function handlePlayerAction(playerId, action) {
     advanceTurn();
     broadcastState();
   }
+  persistence.saveGameState(game);
 }
 
 function collectBetsIntoPots() { engine.collectBetsIntoPots(game); }
@@ -674,6 +678,23 @@ function finishHand(winners, contenders) {
 
   // 10-second countdown to next hand
   game.countdownEndsAt = Date.now() + 10000;
+
+  persistence.saveOverruleSnapshot(game.previousHandSnapshot);
+  persistence.saveLedger(game);
+  persistence.appendHandHistory({
+    handNumber: game.handNumber,
+    timestamp: Date.now(),
+    gameType: game.gameType,
+    community: [...game.community],
+    pots: game.pots.map((p) => ({ amount: p.amount, eligible: p.eligible })),
+    players: game.players
+      .filter((p) => p.inHand || p.hole.length > 0)
+      .map((p) => ({ id: p.id, name: p.name, hole: p.hole, finalStack: p.stack })),
+    winners,
+    actions: [...game.actionLog],
+  });
+  persistence.saveGameState(game);
+
   broadcastState();
 
   setTimeout(() => {
@@ -753,6 +774,7 @@ function applyOverrule(winnerIds) {
 
   // 4. Clear snapshot so this hand cannot be overruled twice.
   game.previousHandSnapshot = null;
+  persistence.clearOverruleSnapshot();
   broadcastState();
 }
 
@@ -784,6 +806,7 @@ io.on('connection', (socket) => {
     const id = crypto.randomUUID();
     const token = genToken();
     tokens[id] = token;
+    persistence.saveTokens(tokens);
     const p = freshPlayer(id, data.name.slice(0, 16), game.startingStack);
     p.boughtIn = game.startingStack / game.rate;
     game.players.push(p);
@@ -802,6 +825,7 @@ io.on('connection', (socket) => {
     const id = crypto.randomUUID();
     const token = genToken();
     tokens[id] = token;
+    persistence.saveTokens(tokens);
     const p = freshPlayer(id, data.name.slice(0, 16), game.startingStack);
     p.boughtIn = game.startingStack / game.rate;
     // joining mid-game: must wait, will be dealt in next hand; owes BB if joining
@@ -873,6 +897,8 @@ io.on('connection', (socket) => {
   });
 
   /* ---- ADMIN ---- */
+  // Multi-device hosts work: all sockets for game.hostId have socketIsHost=true
+  // via registerSocket(), so any open tab for the host player can issue admin commands.
   function requireHost() {
     return socketIsHost[socket.id] && socketPlayer[socket.id] === game.hostId;
   }
@@ -899,6 +925,7 @@ io.on('connection', (socket) => {
     game.inHand = false;
     game.currentTurn = null;
     logEvent('Game ended by host.');
+    persistence.clearGameState();
     broadcastState();
   });
 
@@ -920,6 +947,8 @@ io.on('connection', (socket) => {
       p.boughtIn += amount / game.rate;
       logEvent(`Host approved ${p.name}'s rebuy of ${amount} chips.`);
       emitToast(p.id, `Rebuy approved: +${amount} chips.`);
+      persistence.appendRebuyHistory({ timestamp: Date.now(), playerId: p.id, playerName: p.name, amount });
+      persistence.saveLedger(game);
     } else {
       logEvent(`Host rejected ${p.name}'s rebuy.`);
       emitToast(p.id, 'Rebuy request rejected.');
@@ -936,6 +965,7 @@ io.on('connection', (socket) => {
     p.stack = Math.max(0, p.stack + amount);
     if (amount > 0) p.boughtIn += amount / game.rate; // treat manual add as buy-in
     logEvent(`Host adjusted ${p.name}'s stack by ${amount} chips.`);
+    persistence.saveLedger(game);
     broadcastState();
   });
 
@@ -980,6 +1010,22 @@ io.on('connection', (socket) => {
     applyOverrule(data.winnerIds || []);
   });
 
+  socket.on('admin:transferHost', (data) => {
+    if (!requireHost()) return;
+    const target = findPlayer(data.toPlayerId);
+    if (!target || data.toPlayerId === game.hostId) return;
+
+    const prevHostId = game.hostId;
+    game.hostId = data.toPlayerId;
+
+    for (const sid of (socketsByPlayer[prevHostId] || new Set())) socketIsHost[sid] = false;
+    for (const sid of (socketsByPlayer[data.toPlayerId] || new Set())) socketIsHost[sid] = true;
+
+    logEvent(`Host role transferred to ${target.name}.`);
+    persistence.saveGameState(game);
+    broadcastState();
+  });
+
   socket.on('disconnect', () => {
     const pid = socketPlayer[socket.id];
     if (pid && socketsByPlayer[pid]) {
@@ -995,6 +1041,49 @@ io.on('connection', (socket) => {
     broadcastState();
   });
 });
+
+/* ===========================================================================
+ * STARTUP RESTORE
+ * ==========================================================================*/
+
+(function restoreOnStartup() {
+  const saved = persistence.loadGameState();
+  if (!saved) return;
+
+  game = saved;
+  game.paused = true;
+
+  // Restore overrule snapshot in case it was saved separately
+  if (!game.previousHandSnapshot) {
+    game.previousHandSnapshot = persistence.loadOverruleSnapshot();
+  }
+
+  // Re-evaluate the between-hand countdown timer
+  if (game.countdownEndsAt) {
+    const remaining = game.countdownEndsAt - Date.now();
+    if (remaining <= 0) {
+      // Countdown already expired — clear showdown display; host resume starts next hand
+      game.showdownResult = null;
+      game.countdownEndsAt = null;
+    } else {
+      // Still time left — restart the timer for the remaining duration
+      setTimeout(() => {
+        if (!game || game.ended || game.paused) return;
+        if (game.countdownEndsAt && Date.now() >= game.countdownEndsAt - 200) {
+          game.showdownResult = null;
+          game.countdownEndsAt = null;
+          startNextHand();
+        }
+      }, remaining);
+    }
+  }
+
+  // logEvent requires game to be set (already is)
+  logEvent('Server restarted. Game auto-paused — resume when players reconnect.');
+
+  console.log(`\n  Restored game: room ${game.roomCode}, hand #${game.handNumber}, ` +
+              `${game.players.length} player(s). AUTO-PAUSED.`);
+})();
 
 server.listen(PORT, () => {
   console.log(`\n  Poker app running at http://localhost:${PORT}`);
