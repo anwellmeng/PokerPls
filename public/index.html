@@ -2,13 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Poker — Join or Create</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AnPoke · Private poker</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="landing">
     <div class="card">
-      <h1>♠ Home Poker ♥</h1>
+      <div class="fan" aria-hidden="true"><i>A<span>♦</span></i><i>A<span>♠</span></i><i>A<span>♥</span></i></div>
+      <h1>AnPoke</h1>
+      <p class="subtitle">Private poker for up to 10 friends</p>
 
       <button id="rejoin" type="button" class="btn primary big hidden">Rejoin my seat</button>
       <div id="tabs" class="tabs">
@@ -18,8 +20,8 @@
 
       <!-- JOIN -->
       <form id="joinForm" class="panel">
-        <label>Your Name<input id="joinName" maxlength="16" required /></label>
-        <label>Room PIN<input id="joinPin" inputmode="numeric" required /></label>
+        <label>Your Name<input id="joinName" autocomplete="nickname" placeholder="Your table name" maxlength="16" required /></label>
+        <label>Room PIN<input id="joinPin" placeholder="Enter the host’s PIN" inputmode="numeric" required /></label>
         <button type="submit" class="btn primary big">Join Table</button>
         <p class="err" id="joinErr"></p>
       </form>
@@ -40,7 +42,7 @@
         <label>Starting Stack (chips)<input id="cStack" type="number" value="1000" min="1" /></label>
         <label>Chips per $1<input id="cRate" type="number" value="100" min="1" /></label>
         <label>Reconnect grace (seconds)<input id="cTimeout" type="number" value="30" min="5" max="180" required /></label>
-        <label>Room PIN<input id="cPin" inputmode="numeric" required /></label>
+        <label>Room PIN<input id="cPin" placeholder="Choose a PIN" inputmode="numeric" required /></label>
         <button type="submit" class="btn primary big">Create Table</button>
         <p class="err" id="createErr"></p>
       </form>

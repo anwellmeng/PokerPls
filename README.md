@@ -1,4 +1,4 @@
-# Home Poker
+# AnPoke
 
 One private table for **2–10 people including the host**. Friends play in a phone or desktop browser. No accounts, installs for guests, or payments. Supports no-limit Texas Hold’em and four-card Omaha (exactly two hole cards and three community cards, with the same no-limit betting).
 
@@ -10,10 +10,16 @@ For remote play, run a separate tunnel such as `ngrok http 3000`. Use the public
 
 Choose **Start** when at least two players have chips. The dealer button rotates, blinds post automatically and the next hand starts after 10 seconds. If the game is waiting for more active players, use Start when ready. Pause stops betting and the next deal. Blind changes apply on the next deal. A returning player posts a big blind instead of a small blind if needed.
 
+## At the table
+
+Your seat stays at the bottom. The gold outline marks the player to act, and the browser tab tells you when it's your turn. **Sound** plays a preview and turns on a two-note alert. Tap the page after a refresh to let the browser play sounds again. **Action Log** shows recent play.
+
+**Raise** opens the slider and amount field. **Min**, **½ pot**, **Pot** and **All-In** fill in a total for this betting round. For the pot buttons, first include the cost of calling in the pot, then raise by the chosen fraction, rounded to the nearest chip and limited by the minimum raise and your stack. With 5/10 blinds and no other bets, the first player can select **Pot** to raise to 35. Press **Raise to** to submit.
+
 ## Housekeeping
 
 - A win by folds keeps the winner’s cards private. A contested showdown exposes the remaining hands. An all-in player stays eligible when sitting out or leaving. A player who sits out with a live stack folds immediately.
-- A rebuy is credited when the host approves it. Positive chip adjustments count as purchases and negative adjustments count as cash-outs. Removing a player preserves their contribution and final balance.
+- A rebuy is credited when the host approves it. Positive chip adjustments count as purchases and negative adjustments count as cash-outs. Removing a player preserves their contribution and final balance. At showdown, a removed raiser gets any uncalled excess back. If all contributors to a side pot have folded, matched chips stay with the highest remaining eligible pot.
 - Only the most recent contested showdown can be corrected, once. Select winners for each pot. A later fold-only win does not replace it. An unrecoverable amount triggers a warning. Resolve that difference manually.
 - Settle between hands using the host ledger. Live bets are outside players’ stacks. Dollar figures are rounded for display. Chip totals are authoritative.
 

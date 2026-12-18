@@ -37,14 +37,15 @@ function renderCard(card, small) {
   }
   if (card === '??') {
     el.className += ' back';
-    el.textContent = '?';
+    el.setAttribute('aria-label', 'Face down');
     return el;
   }
   const rank = card[0] === 'T' ? '10' : card[0];
   const suit = card[1];
   const suitChar = { c: '♣', d: '♦', h: '♥', s: '♠' }[suit];
   if (suit === 'h' || suit === 'd') el.classList.add('red');
-  el.innerHTML = `<div>${rank}</div><div>${suitChar}</div>`;
+  el.setAttribute('aria-label', rank + ' of ' + ({ c: 'clubs', d: 'diamonds', h: 'hearts', s: 'spades' })[suit]);
+  el.innerHTML = `<b>${rank}</b><span>${suitChar}</span>`;
   return el;
 }
 
@@ -129,7 +130,7 @@ function renderGameArea(s) {
   let stageTxt = s.stage;
   if (s.paused) stageTxt = 'PAUSED';
   else if (s.ended) stageTxt = 'GAME OVER';
-  else if (!s.started) stageTxt = 'Waiting to start';
+  else if (!s.started || s.stage === 'idle') stageTxt = 'Waiting to start';
   setText('stageLabel', stageTxt.toUpperCase());
 
   // community
@@ -141,39 +142,9 @@ function renderGameArea(s) {
     }
   }
 
-  // seats
-  const table = document.getElementById('table');
-  if (table) {
-    table.innerHTML = '';
-    s.players.forEach((p) => {
-      const seat = document.createElement('div');
-      seat.className = 'seat';
-      if (p.id === s.currentTurn) seat.classList.add('active');
-      if (p.folded) seat.classList.add('folded');
-
-      let badges = '';
-      if (p.id === s.hostId) badges += '<span class="badge">Host</span>';
-      if (p.isDealer) badges += '<span class="badge d">D</span>';
-      if (p.allIn) badges += '<span class="badge allin">ALL-IN</span>';
-      if (p.sittingOut) badges += '<span class="badge out">OUT</span>';
-      if (p.id === s.youId) badges += '<span class="badge you">YOU</span>';
-      const off = p.connected ? '' : '<span class="tag-off">●off</span>';
-
-      seat.innerHTML = `
-        <div class="name">${escapeHtml(p.name)} ${badges} ${off}</div>
-        <div class="stack">${p.stack} chips</div>
-        <div class="bet">${p.bet > 0 ? 'bet ' + p.bet : ''}</div>
-      `;
-      // seat cards (only shown when inHand)
-      if (p.inHand && p.hole && p.hole.length) {
-        const cc = document.createElement('div');
-        cc.className = 'seatcards';
-        p.hole.forEach((c) => cc.appendChild(renderCard(c, true)));
-        seat.appendChild(cc);
-      }
-      table.appendChild(seat);
-    });
-  }
+  renderSeats(s);
+  displayTurn(s, me);
+  setText('handLabel', s.handNumber && s.stage !== 'idle' ? 'Hand ' + s.handNumber : '');
 
   // my hole cards
   const myHole = document.getElementById('myHole');
@@ -184,6 +155,9 @@ function renderGameArea(s) {
     }
   }
   setText('myStack', me ? `Your stack: ${me.stack}` : '');
+  const sit = document.getElementById('sitoutBtn');
+  sit.disabled = s.paused || s.ended;
+  sit.textContent = me.sittingOut ? 'Return' : 'Sit Out';
 
   // showdown box + countdown
   renderShowdown(s);
@@ -259,24 +233,26 @@ function wireActionControls(s, me) {
     const maxRaiseTo = me.bet + me.stack;
     const slider = document.getElementById('raiseSlider');
     const input = document.getElementById('raiseInput');
+    const editing = !raisePanel.classList.contains('hidden') && s.canRaise &&
+      input.min === String(minRaiseTo) && input.max === String(maxRaiseTo);
+    if (!s.canRaise) showRaisePanel(false);
     slider.min = minRaiseTo;
     slider.max = maxRaiseTo;
-    slider.value = minRaiseTo;
+    if (!editing) slider.value = minRaiseTo;
     input.min = minRaiseTo;
     input.max = maxRaiseTo;
-    input.value = minRaiseTo;
+    if (!editing) input.value = minRaiseTo;
     // hide raise if can't raise (not enough chips to exceed)
     const raiseToggle = document.getElementById('raiseToggle');
     raiseToggle.disabled = !s.canRaise;
   } else {
     actions.classList.add('hidden');
-    raisePanel.classList.add('hidden');
+    showRaisePanel(false);
     if (s.paused || (s.inHand && me && !me.inHand)) {
       waitMsg.textContent = s.paused ? 'Game paused.' : 'Waiting for next hand.';
       waitMsg.classList.remove('hidden');
     } else if (s.inHand && me && !me.folded && !me.allIn) {
-      waitMsg.textContent = 'Waiting for your turn…';
-      waitMsg.classList.remove('hidden');
+      waitMsg.classList.add('hidden');
     } else if (s.inHand && me && me.allIn) {
       waitMsg.textContent = 'You are all-in.';
       waitMsg.classList.remove('hidden');
@@ -313,26 +289,28 @@ function bindActionButtonsOnce() {
   };
   fold.onclick = () => act('fold');
   cc.onclick = () => act(cc.dataset.act || 'check');
-  raiseToggle.onclick = () => raisePanel.classList.toggle('hidden');
+  raiseToggle.onclick = () => showRaisePanel(raisePanel.classList.contains('hidden'));
+  bindTableTools();
 
   const slider = document.getElementById('raiseSlider');
   const input = document.getElementById('raiseInput');
   slider.oninput = () => (input.value = slider.value);
   input.oninput = () => (slider.value = input.value);
 
-  document.getElementById('minRaiseBtn').onclick = () => {
-    slider.value = slider.min;
-    input.value = slider.min;
+  const choose = amount => {
+    slider.value = amount;
+    input.value = slider.value;
   };
-  document.getElementById('allInBtn').onclick = () => {
-    slider.value = slider.max;
-    input.value = slider.max;
-  };
+  document.getElementById('minRaiseBtn').onclick = () => choose(slider.min);
+  document.getElementById('allInBtn').onclick = () => choose(slider.max);
+  document.getElementById('halfPotBtn').onclick = () => choose(potRaise(state, 0.5));
+  document.getElementById('potBtn').onclick = () => choose(potRaise(state, 1));
   document.getElementById('confirmRaise').onclick = () => {
+    if (!input.reportValidity()) return;
     act('raise', Number(input.value));
-    raisePanel.classList.add('hidden');
+    showRaisePanel(false);
   };
-  document.getElementById('cancelRaise').onclick = () => raisePanel.classList.add('hidden');
+  document.getElementById('cancelRaise').onclick = () => showRaisePanel(false);
 }
 
 /* ---------- PLAYER VIEW ---------- */
@@ -340,11 +318,6 @@ function initPlayerView() {
   connectAndReconnect((s) => {
     const me = renderGameArea(s);
     wireActionControls(s, me);
-
-    // sit-out toggle label
-    const sb = document.getElementById('sitoutBtn');
-    sb.disabled = s.paused || s.ended;
-    if (me) sb.textContent = me.sittingOut ? 'Return' : 'Sit Out';
 
     if (s.ended) {
       setText('waitMsg', 'Game over · Return to lobby');
@@ -356,12 +329,8 @@ function initPlayerView() {
 
   bindActionButtonsOnce();
 
-  document.getElementById('sitoutBtn').onclick = () => {
-    const me = state.players.find((p) => p.id === state.youId);
-    socket.emit('player:sitout', { sitOut: !me.sittingOut });
-  };
-  document.getElementById('revealBtn').onclick = () => socket.emit('player:reveal', {});
   document.getElementById('rebuyBtn').onclick = () => {
+    if (!state || state.ended) return;
     const panel = document.getElementById('rebuyDialog');
     panel.querySelector('input').value = state.startingStack || 1000;
     panel.showModal();
@@ -373,9 +342,6 @@ function initPlayerView() {
     document.getElementById('rebuyDialog').close();
   };
 
-  document.getElementById('logToggle').onclick = () => {
-    document.getElementById('log').classList.toggle('hidden');
-  };
 }
 
 /* ---------- HOST VIEW ---------- */
@@ -403,6 +369,7 @@ function initHostView() {
   document.getElementById('pauseBtn').onclick = () =>
     socket.emit('admin:pause', { paused: !(state && state.paused) });
   document.getElementById('endBtn').onclick = () => {
+    if (!state || state.ended) return;
     if (state.ending) return socket.emit('admin:end', { cancel: true });
     const handNumber = state.handNumber;
     confirmAction(state.inHand ? 'Finish this hand, pay out the pot and close the table?' : 'End the game for everyone?',
@@ -524,7 +491,8 @@ function renderAdmin(s) {
     addBtn.className = 'btn tiny';
     addBtn.textContent = 'Adjust';
     addBtn.onclick = () => {
-      if (amt.value) socket.emit('admin:addChips', { playerId: p.id, amount: parseInt(amt.value) });
+      if (!amt.value || !amt.reportValidity()) return;
+      socket.emit('admin:addChips', { playerId: p.id, amount: amt.valueAsNumber });
       amt.value = '';
     };
     row.appendChild(amt);

@@ -31,7 +31,7 @@ function createServer() {
 if (require.main === module) {
   const { server } = createServer();
   const port = process.env.PORT || 3000;
-  server.listen(port, () => console.log('Home Poker running at http://localhost:' + port));
+  server.listen(port, () => console.log('AnPoke running at http://localhost:' + port));
 }
 
 module.exports = { createServer };

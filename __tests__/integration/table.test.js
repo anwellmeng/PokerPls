@@ -221,3 +221,49 @@ test('finish after payout can be cancelled and never abandons chips or deals aga
   jest.advanceTimersByTime(60000);
   expect(h.state.handNumber).toBe(1);
 });
+
+test('idle after a hand clears the old board, bets and cards until enough players return', () => {
+  const [h, g] = room.seats();
+  h.send('admin:start');
+  h.action('call');
+  g.action('check');
+  g.send('player:sitout', { sitOut: true });
+  expect(h.state.totalPot).toBe(20);
+  jest.advanceTimersByTime(10000);
+  expect(h.state).toMatchObject({ stage: 'idle', totalPot: 0, community: [], canStart: false });
+  expect(h.state.players.every(p => !p.inHand && !p.hole.length && !p.folded)).toBe(true);
+  g.send('player:sitout', { sitOut: false });
+  expect(h.state.canStart).toBe(true);
+  h.send('admin:start');
+  expect(h.state).toMatchObject({ handNumber: 2, stage: 'preflop', totalPot: 20 });
+});
+
+test('a removed raiser gets uncalled excess back when two short stacks go to showdown', () => {
+  const [h, a, b, raiser] = room.seats(4, { startingStack: 40 });
+  for (const p of [b, raiser]) h.send('admin:addChips', { playerId: p.me.id, amount: 960 });
+  h.send('admin:start');
+  raiser.action('raise', 100);
+  h.action('call');
+  a.action('call');
+  h.send('admin:kick', { playerId: raiser.me.id });
+  b.action('fold');
+  expect(h.state.stage).toBe('showdown');
+  expect(total(h.state.ledger, 'netChips')).toBe(0);
+  expect(h.state.ledger.find(row => row.id === raiser.reply.playerId).cashedOut).toBe(960);
+  expect(h.state.totalPot).toBe(130);
+});
+
+test('matched side bets remain in play if both covering seats withdraw', () => {
+  const [h, a, b, raiser, caller] = room.seats(5, { startingStack: 40 });
+  for (const p of [b, raiser, caller]) h.send('admin:addChips', { playerId: p.me.id, amount: 960 });
+  h.send('admin:start');
+  raiser.action('raise', 100);
+  caller.action('call');
+  h.action('call');
+  a.action('call');
+  for (const p of [raiser, caller]) h.send('admin:kick', { playerId: p.me.id });
+  b.action('fold');
+  expect(h.state.stage).toBe('showdown');
+  expect(h.state.pots).toEqual([{ amount: 290, eligible: [h.me.id, a.me.id] }]);
+  expect(total(h.state.ledger, 'netChips')).toBe(0);
+});

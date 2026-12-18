@@ -73,7 +73,8 @@ function updateInvite(s) {
 
 function settlementText(s) {
   const money = n => (n < 0 ? '−' : '+') + '$' + Math.abs(n).toFixed(2);
-  return ['Home Poker · ' + s.roomCode + ' · ' + s.handNumber + ' hands · ' + s.rate + ' chips/$',
+  const hands = s.handNumber + (s.handNumber === 1 ? ' hand' : ' hands');
+  return ['AnPoke · ' + s.roomCode + ' · ' + hands + ' · ' + s.rate + ' chips/$',
     ...s.ledger.map(p => p.name + ' · bought ' + p.buyInChips + ' · stack ' + p.stack +
       ' · cashed out ' + p.cashedOut + ' · net ' + p.netChips + ' chips (' + money(p.netDollars) + ')'),
   ].join('\n');
