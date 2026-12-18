@@ -61,6 +61,13 @@
       <div id="waitMsg" class="wait hidden"></div>
     </footer>
 
+    <dialog id="rebuyDialog">
+      <form id="rebuyForm" class="panel">
+        <label>Rebuy chips<input id="rebuyAmount" type="number" min="1" max="1000000000" required></label>
+        <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="btn primary">Send request</button>
+      </form>
+    </dialog>
     <script src="/socket.io/socket.io.js"></script>
     <script src="client.js"></script>
     <script>

@@ -102,7 +102,7 @@ function renderGameArea(s) {
 
   // top info
   setText('roomCode', 'Room ' + s.roomCode);
-  setText('blinds', `Blinds ${s.smallBlind}/${s.bigBlind}`);
+  setText('blinds', `Blinds ${s.smallBlind}/${s.bigBlind}` + (s.nextBlinds ? ' → ' + s.nextBlinds.smallBlind + '/' + s.nextBlinds.bigBlind : ''));
   setText('gameType', s.gameType === 'omaha' ? 'Omaha' : "Hold'em");
 
   // pot + stage
@@ -190,7 +190,7 @@ function renderShowdown(s) {
       r.winners.length > 1 ? 's' : ''
     }</div><div>${winners}</div><div class="countdown" id="cd"></div>`;
     box.classList.remove('hidden');
-    startCountdown(s.countdownEndsAt);
+    startCountdown(s.paused || s.ended ? null : s.countdownEndsAt);
   } else {
     box.classList.add('hidden');
     if (countdownTimer) clearInterval(countdownTimer);
@@ -218,7 +218,7 @@ function wireActionControls(s, me) {
   const waitMsg = document.getElementById('waitMsg');
   if (!actions) return;
 
-  const myTurn = me && s.currentTurn === me.id && s.inHand && !me.folded && !me.allIn;
+  const myTurn = !s.paused && !s.ended && me && s.currentTurn === me.id && s.inHand && !me.folded && !me.allIn;
 
   if (myTurn) {
     actions.classList.remove('hidden');
@@ -247,11 +247,14 @@ function wireActionControls(s, me) {
     input.value = minRaiseTo;
     // hide raise if can't raise (not enough chips to exceed)
     const raiseToggle = document.getElementById('raiseToggle');
-    raiseToggle.disabled = maxRaiseTo <= s.currentBet;
+    raiseToggle.disabled = !s.canRaise;
   } else {
     actions.classList.add('hidden');
     raisePanel.classList.add('hidden');
-    if (s.inHand && me && !me.folded && !me.allIn) {
+    if (s.paused || (s.inHand && me && !me.inHand)) {
+      waitMsg.textContent = s.paused ? 'Game paused.' : 'Waiting for next hand.';
+      waitMsg.classList.remove('hidden');
+    } else if (s.inHand && me && !me.folded && !me.allIn) {
       waitMsg.textContent = 'Waiting for your turn…';
       waitMsg.classList.remove('hidden');
     } else if (s.inHand && me && me.allIn) {
@@ -274,7 +277,7 @@ function wireActionControls(s, me) {
 
   // rebuy button state
   const rebuyBtn = document.getElementById('rebuyBtn');
-  if (rebuyBtn) rebuyBtn.disabled = me && me.pendingRebuy;
+  if (rebuyBtn) rebuyBtn.disabled = s.ended || (me && me.pendingRebuy);
 }
 
 function bindActionButtonsOnce() {
@@ -284,8 +287,12 @@ function bindActionButtonsOnce() {
   const raisePanel = document.getElementById('raisePanel');
   if (!fold) return;
 
-  fold.onclick = () => socket.emit('game:action', { type: 'fold' });
-  cc.onclick = () => socket.emit('game:action', { type: cc.dataset.act || 'check' });
+  const act = (type, amount) => {
+    if (socket.connected && state && !state.paused)
+      socket.emit('game:action', { type, amount, revision: state.revision });
+  };
+  fold.onclick = () => act('fold');
+  cc.onclick = () => act(cc.dataset.act || 'check');
   raiseToggle.onclick = () => raisePanel.classList.toggle('hidden');
 
   const slider = document.getElementById('raiseSlider');
@@ -302,7 +309,7 @@ function bindActionButtonsOnce() {
     input.value = slider.max;
   };
   document.getElementById('confirmRaise').onclick = () => {
-    socket.emit('game:action', { type: 'raise', amount: parseInt(input.value) });
+    act('raise', Number(input.value));
     raisePanel.classList.add('hidden');
   };
   document.getElementById('cancelRaise').onclick = () => raisePanel.classList.add('hidden');
@@ -316,6 +323,7 @@ function initPlayerView() {
 
     // sit-out toggle label
     const sb = document.getElementById('sitoutBtn');
+    sb.disabled = s.paused || s.ended;
     if (me) sb.textContent = me.sittingOut ? 'Return' : 'Sit Out';
 
     if (s.ended) showToast('The host ended the game.');
@@ -329,8 +337,15 @@ function initPlayerView() {
   };
   document.getElementById('revealBtn').onclick = () => socket.emit('player:reveal', {});
   document.getElementById('rebuyBtn').onclick = () => {
-    const amt = prompt('Rebuy how many chips?', state ? state.players.find((p) => p.id === state.youId).stack || 1000 : 1000);
-    if (amt) socket.emit('player:rebuyRequest', { amount: parseInt(amt) });
+    const panel = document.getElementById('rebuyDialog');
+    panel.querySelector('input').value = state.startingStack || 1000;
+    panel.showModal();
+  };
+  document.getElementById('rebuyForm').onsubmit = (event) => {
+    event.preventDefault();
+    const amount = Number(document.getElementById('rebuyAmount').value);
+    socket.emit('player:rebuyRequest', { amount });
+    document.getElementById('rebuyDialog').close();
   };
 
   document.getElementById('logToggle').onclick = () => {
@@ -347,22 +362,20 @@ function initHostView() {
     wireActionControls(s, me);
 
     // game control button states
-    document.getElementById('startBtn').disabled = s.started && !s.ended;
+    document.getElementById('startBtn').disabled = !s.canStart;
+    document.getElementById('pauseBtn').disabled = s.ended;
+    document.getElementById('endBtn').disabled = s.ended || s.inHand;
     document.getElementById('pauseBtn').textContent = s.paused ? 'Resume' : 'Pause';
 
     // share box + QR (once)
     if (!qrDone) {
       const link = location.origin + '/index.html';
       setText('shareLink', `${link}  (PIN required)`);
-      try {
-        new QRCode(document.getElementById('qrcode'), {
-          text: link,
-          width: 110,
-          height: 110,
-        });
-      } catch (e) {
-        document.getElementById('qrcode').textContent = link;
-      }
+      const qr = document.createElement('img');
+      qr.width = qr.height = 110;
+      qr.alt = 'Join table QR code';
+      qr.src = '/invite.svg?url=' + encodeURIComponent(link);
+      document.getElementById('qrcode').replaceChildren(qr);
       qrDone = true;
     }
 
@@ -377,7 +390,7 @@ function initHostView() {
   document.getElementById('pauseBtn').onclick = () =>
     socket.emit('admin:pause', { paused: !(state && state.paused) });
   document.getElementById('endBtn').onclick = () => {
-    if (confirm('End the game for everyone?')) socket.emit('admin:end', {});
+    confirmAction('End the game for everyone?', 'End game', () => socket.emit('admin:end', {}));
   };
 
   document.getElementById('adminToggle').onclick = () => {
@@ -433,38 +446,38 @@ function renderAdmin(s) {
 
   // overrule
   const ob = document.getElementById('overruleBox');
-  if (s.overrulePrevious) {
+  if (s.overrulePrevious?.pots) {
     const prev = s.overrulePrevious;
     ob.innerHTML = `<div>Hand #${prev.handNumber} — current winner(s): ${prev.winners
       .map((w) => escapeHtml(w.name))
       .join(', ')}</div><p>Select the correct winner(s):</p>`;
     const pick = document.createElement('div');
     pick.className = 'overrule-pick';
-    const selected = new Set();
-    // contenders are the players who reached this showdown
-    (prev.contenders || prev.winners).forEach((c) => {
-      const b = document.createElement('button');
-      b.className = 'btn tiny';
-      const holeTxt = c.hole ? ' (' + c.hole.join(' ') + ')' : '';
-      b.textContent = c.name + holeTxt;
-      b.onclick = () => {
-        if (selected.has(c.id)) {
-          selected.delete(c.id);
-          b.classList.remove('primary');
-        } else {
-          selected.add(c.id);
-          b.classList.add('primary');
-        }
-      };
-      pick.appendChild(b);
+    const selections = (prev.pots || []).map((pot, index) => {
+      const selected = new Set(pot.winners);
+      const row = document.createElement('div');
+      row.textContent = (index ? 'Side pot ' + index : 'Main pot') + ' · ' + pot.amount + ' ';
+      for (const c of prev.contenders.filter(c => pot.eligible.includes(c.id))) {
+        const b = document.createElement('button');
+        b.className = 'btn tiny' + (selected.has(c.id) ? ' primary' : '');
+        b.textContent = c.name + ' (' + c.hole.join(' ') + ')';
+        b.onclick = () => {
+          if (selected.has(c.id)) selected.delete(c.id);
+          else selected.add(c.id);
+          b.classList.toggle('primary', selected.has(c.id));
+        };
+        row.appendChild(b);
+      }
+      pick.appendChild(row);
+      return selected;
     });
     const apply = document.createElement('button');
     apply.className = 'btn warn';
     apply.textContent = 'Apply Overrule';
     apply.onclick = () => {
-      if (selected.size === 0) return alert('Select at least one winner.');
-      if (confirm('Apply overrule and redistribute the pot?'))
-        socket.emit('admin:overrule', { winnerIds: [...selected] });
+      if (selections.some(sel => !sel.size)) return showWarning('Select a winner for each pot.');
+      confirmAction('Redistribute the pot for hand #' + prev.handNumber + '?', 'Apply correction', () =>
+        socket.emit('admin:overrule', { handNumber: prev.handNumber, potWinners: selections.map(sel => [...sel]) }));
     };
     ob.appendChild(pick);
     ob.appendChild(apply);
@@ -506,7 +519,8 @@ function renderAdmin(s) {
       kick.className = 'btn fold tiny';
       kick.textContent = 'Kick';
       kick.onclick = () => {
-        if (confirm(`Remove ${p.name}?`)) socket.emit('admin:kick', { playerId: p.id });
+        confirmAction('Remove ' + p.name + ' and keep their cash-out?', 'Remove player', () =>
+          socket.emit('admin:kick', { playerId: p.id }));
       };
       row.appendChild(kick);
     }
@@ -536,4 +550,22 @@ function setText(id, txt) {
 }
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function confirmAction(message, label, accept) {
+  const dialog = document.createElement('dialog');
+  const title = document.createElement('p');
+  title.textContent = message;
+  const cancel = document.createElement('button');
+  cancel.className = 'btn';
+  cancel.textContent = 'Cancel';
+  cancel.onclick = () => dialog.close();
+  const action = document.createElement('button');
+  action.className = 'btn warn';
+  action.textContent = label;
+  action.onclick = () => { dialog.close(); accept(); };
+  dialog.onclose = () => dialog.remove();
+  dialog.append(title, cancel, action);
+  document.body.appendChild(dialog);
+  dialog.showModal();
 }

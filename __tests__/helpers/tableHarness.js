@@ -1,0 +1,51 @@
+'use strict';
+const { EventEmitter } = require('events');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { attachTable } = require('../../lib/table');
+
+// Replace only the transport. Real game logic, timers, local persistence and
+// per-player serialization are exercised without opening a public port.
+function openTable() {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'home-poker-'));
+  const before = process.env.POKER_DATA_DIR;
+  process.env.POKER_DATA_DIR = folder;
+  jest.resetModules();
+  let io, table;
+  const store = require('../../lib/persistence');
+  function restart() {
+    table?.close();
+    io = new EventEmitter();
+    table = attachTable(io, store);
+  }
+  restart();
+  function client(event, data) {
+    const socket = new EventEmitter();
+    const c = {
+      send(type, payload) { socket.emit(type, payload); },
+      action(type, amount) { c.send('game:action', { type, amount }); },
+      get me() { return c.state.players.find(p => p.id === c.state.youId); },
+      disconnect() { c.send('disconnect'); },
+    };
+    socket.on('game:state', s => { c.state = JSON.parse(JSON.stringify(s)); });
+    socket.on('admin:warning', d => { c.warning = d.message; });
+    io.emit('connection', socket);
+    socket.emit('room:' + event, data, res => { c.reply = res; });
+    return c;
+  }
+  function seats(n = 2, opts = {}) {
+    const h = client('create', { name: 'Host', pin: '1234', ...opts });
+    const group = [h];
+    for (let i = 1; i < n; i++) group.push(client('join', { name: 'Guest' + i, pin: '1234' }));
+    return group;
+  }
+  function close() {
+    table.close();
+    if (before === undefined) delete process.env.POKER_DATA_DIR;
+    else process.env.POKER_DATA_DIR = before;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+  return { seats, client, close, store, folder, restart };
+}
+module.exports = { openTable };
