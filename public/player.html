@@ -7,11 +7,13 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="player-body">
+    <div id="connection" class="connection hidden" role="status">Reconnecting… Your seat is saved.</div>
     <div id="toast" class="toast hidden"></div>
 
     <header class="topbar">
       <div class="topinfo">
         <span id="roomCode" class="chip-pill"></span>
+        <span id="seated" class="chip-pill"></span>
         <span id="blinds" class="chip-pill"></span>
         <span id="gameType" class="chip-pill"></span>
       </div>
@@ -19,6 +21,7 @@
     </header>
 
     <main id="game">
+      <div id="tableNotice" class="table-notice hidden" role="status"></div>
       <section class="potline">
         <div class="pot" id="potDisplay">Pot: 0</div>
         <div id="stageLabel" class="stage"></div>
@@ -68,6 +71,7 @@
         <button class="btn primary">Send request</button>
       </form>
     </dialog>
+    <script src="hosting.js"></script>
     <script src="/socket.io/socket.io.js"></script>
     <script src="client.js"></script>
     <script>

@@ -592,3 +592,18 @@ dialog {
 dialog::backdrop { background: #02090cbb; }
 dialog p { margin: 0 0 20px; }
 dialog button + button { margin-left: 8px; }
+[hidden] { display:none !important; }
+#shareBox summary { padding: 12px 16px; font-weight: 600; cursor: pointer; color: var(--accent); }
+#shareBox .share-text { min-width:0; }
+#shareBox .share { padding-top: 4px; }
+#shareNote, #ledgerNote { line-height:1.45; }
+.table-notice,.connection { text-align:center; padding:10px; background:#3b310f; color:#ffe4a0; border-radius:10px; margin-bottom:10px; }
+.connection { position:fixed; top:0; width:100%; z-index:120; }
+.offline button { pointer-events:none; opacity:.4; }
+.offline #actionButtons,.offline #raisePanel { display:none; }
+a { color:var(--accent); }
+#newTable { display:inline-flex; align-items:center; text-decoration:none; color:white; }
+.admin-section { overflow-x:auto; }
+.admin-section .row { margin-top:10px; }
+.admin-section .row label { min-width:0; }
+dialog textarea { display:block; width:100%; margin:10px 0; font-size:16px; }

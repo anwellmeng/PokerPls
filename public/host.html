@@ -7,12 +7,14 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="host-body">
+    <div id="connection" class="connection hidden" role="status">Reconnecting… Your seat is saved.</div>
     <div id="toast" class="toast hidden"></div>
     <div id="warning" class="warning hidden"></div>
 
     <header class="topbar host-topbar">
       <div class="topinfo">
         <span id="roomCode" class="chip-pill big-pill"></span>
+        <span id="seated" class="chip-pill"></span>
         <span id="blinds" class="chip-pill"></span>
         <span id="gameType" class="chip-pill"></span>
       </div>
@@ -25,16 +27,21 @@
     </header>
 
     <!-- QR / share -->
-    <section id="shareBox" class="share">
-      <div id="qrcode"></div>
-      <div class="share-text">
-        <p>Room PIN set at creation. Share this link or PIN with friends:</p>
-        <code id="shareLink"></code>
+    <details id="shareBox" open>
+      <summary>Invite friends</summary>
+      <div class="share">
+        <div id="qrcode"></div>
+        <div class="share-text">
+          <code id="shareLink"></code>
+          <p id="shareNote"></p>
+          <button id="copyInvite" class="btn primary tiny">Copy invite</button>
+        </div>
       </div>
-    </section>
+    </details>
 
     <!-- GAME VIEW (mirrors player) -->
     <main id="gameView">
+      <div id="tableNotice" class="table-notice hidden" role="status"></div>
       <section class="potline">
         <div class="pot" id="potDisplay">Pot: 0</div>
         <div id="stageLabel" class="stage"></div>
@@ -73,6 +80,14 @@
       <h2>Admin Panel</h2>
 
       <section class="admin-section">
+        <h3>Table settings</h3>
+        <label>Public invite address<input id="publicUrl" type="url" placeholder="https://your-tunnel.example"></label>
+        <div class="row">
+          <label>Reconnect grace (seconds)<input id="reconnectTime" type="number" min="5" max="180"></label>
+          <button class="btn primary" id="saveSettings">Save settings</button>
+        </div>
+      </section>
+      <section class="admin-section">
         <h3>Blinds</h3>
         <div class="row">
           <label>Small<input id="aSB" type="number" min="1" /></label>
@@ -97,16 +112,20 @@
       </section>
 
       <section class="admin-section">
-        <h3>$ Ledger</h3>
+        <h3 id="ledgerTitle">Ledger</h3>
+        <p id="ledgerNote"></p>
+        <button class="btn tiny" id="copySettlement">Copy settlement</button>
         <table class="ledger" id="ledger">
           <thead>
-            <tr><th>Player</th><th>Bought In</th><th>Chip Value</th><th>Net</th></tr>
+            <tr><th>Player</th><th>Bought In</th><th>Stack + cash-outs</th><th>Net</th></tr>
           </thead>
           <tbody></tbody>
         </table>
       </section>
+      <a class="btn primary hidden" id="newTable" href="index.html">Return to lobby</a>
     </main>
 
+    <script src="hosting.js"></script>
     <script src="/socket.io/socket.io.js"></script>
     <script src="client.js"></script>
     <script>

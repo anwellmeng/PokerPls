@@ -157,3 +157,67 @@ test('unequal all-ins produce independent correction choices', () => {
   h.send('admin:overrule',{potWinners:[[h.me.id],[q.me.id]]});
   expect(h.state.players.map(p=>p.stack)).toEqual([150,0,100]);
 });
+
+test('a disconnect auto-folds after the configured grace and skips the next deal', () => {
+  const [h,g,q] = room.seats(3,{disconnectSeconds:5});
+  h.send('admin:start');
+  h.disconnect();
+  expect(g.state.disconnectDeadline).toBe(Date.now()+5000);
+  jest.advanceTimersByTime(4999);
+  expect(g.state.currentTurn).toBe(h.me.id);
+  jest.advanceTimersByTime(1);
+  expect(g.state.players[0]).toMatchObject({folded:true,sittingOut:true});
+  expect(g.state.currentTurn).toBe(g.me.id);
+  g.action('fold');
+  jest.advanceTimersByTime(10000);
+  expect(q.state.players[0].inHand).toBe(false);
+});
+
+test('reconnect cancels timeout, pause suspends it, free option auto-checks', () => {
+  const [h,g] = room.seats(2,{disconnectSeconds:5});
+  h.send('admin:start');
+  h.action('call');
+  g.disconnect();
+  jest.advanceTimersByTime(4500);
+  const back = room.client('reconnect',g.reply);
+  jest.advanceTimersByTime(1000);
+  expect(h.state.stage).toBe('preflop');
+  back.disconnect();
+  h.send('admin:pause',{paused:true});
+  jest.advanceTimersByTime(20000);
+  expect(h.state.stage).toBe('preflop');
+  h.send('admin:pause',{paused:false});
+  jest.advanceTimersByTime(5000);
+  expect(h.state.stage).toBe('flop');
+  expect(h.state.players[1]).toMatchObject({folded:false,sittingOut:true});
+});
+
+test('host transfer survives restore and revokes the old host on every tab', () => {
+  const [h,g] = room.seats();
+  const tab = room.client('reconnect',h.reply);
+  h.send('admin:settings',{publicUrl:'https://example.org/',disconnectSeconds:15});
+  h.send('admin:transferHost',{toPlayerId:g.me.id});
+  expect(tab.state.ledger).toBeUndefined();
+  expect(g.state).toMatchObject({isHost:true,inviteOrigin:'https://example.org',disconnectSeconds:15});
+  h.send('admin:start');
+  expect(g.state.inHand).toBe(false);
+  room.restart();
+  expect(room.client('reconnect',g.reply).state.isHost).toBe(true);
+});
+
+test('finish after payout can be cancelled and never abandons chips or deals again', () => {
+  const [h,g] = room.seats();
+  h.send('admin:start');
+  h.send('admin:end');
+  expect(h.state).toMatchObject({ending:true,ended:false});
+  h.send('admin:end',{cancel:true});
+  expect(h.state.ending).toBe(false);
+  h.send('admin:end');
+  h.action('call');
+  g.action('fold');
+  expect(h.state.ended).toBe(true);
+  expect(total(h.state.ledger,'netChips')).toBe(0);
+  expect(room.store.loadGameState()).toBeNull();
+  jest.advanceTimersByTime(60000);
+  expect(h.state.handNumber).toBe(1);
+});

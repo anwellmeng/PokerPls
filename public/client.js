@@ -6,17 +6,21 @@
 const SESSION_KEY = 'poker_session';
 
 function saveSession(playerId, token, isHost) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ playerId, token, isHost }));
+  const value = JSON.stringify({ playerId, token, isHost });
+  sessionStorage.setItem(SESSION_KEY, value);
+  localStorage.setItem(SESSION_KEY, value);
 }
 function getSession() {
   try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY));
+    return JSON.parse(sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY));
   } catch {
     return null;
   }
 }
 function clearSession() {
-  localStorage.removeItem(SESSION_KEY);
+  if (!sessionStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY) === localStorage.getItem(SESSION_KEY))
+    localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
 }
 
 let socket = null;
@@ -87,10 +91,23 @@ function connectAndReconnect(onState) {
       location.href = 'index.html';
       return;
     }
+    if (s.isHost !== document.body.classList.contains('host-body')) {
+      saveSession(sess.playerId, sess.token, s.isHost);
+      location.replace(s.isHost ? 'host.html' : 'player.html');
+      return;
+    }
+    document.getElementById('connection').classList.add('hidden');
+    document.body.classList.remove('offline');
     state = s;
+    if (s.ended) clearSession();
     onState(s);
   });
 
+  socket.on('disconnect', () => {
+    if (state?.ended) return;
+    document.getElementById('connection').classList.remove('hidden');
+    document.body.classList.add('offline');
+  });
   socket.on('game:toast', (d) => showToast(d.message));
   socket.on('game:error', (d) => showToast(d.message));
   socket.on('admin:warning', (d) => showWarning(d.message));
@@ -100,6 +117,8 @@ function connectAndReconnect(onState) {
 function renderGameArea(s) {
   const me = s.players.find((p) => p.id === s.youId);
 
+  updateNotice(s);
+  setText('seated', s.players.length + '/' + s.capacity + ' seated');
   // top info
   setText('roomCode', 'Room ' + s.roomCode);
   setText('blinds', `Blinds ${s.smallBlind}/${s.bigBlind}` + (s.nextBlinds ? ' → ' + s.nextBlinds.smallBlind + '/' + s.nextBlinds.bigBlind : ''));
@@ -133,6 +152,7 @@ function renderGameArea(s) {
       if (p.folded) seat.classList.add('folded');
 
       let badges = '';
+      if (p.id === s.hostId) badges += '<span class="badge">Host</span>';
       if (p.isDealer) badges += '<span class="badge d">D</span>';
       if (p.allIn) badges += '<span class="badge allin">ALL-IN</span>';
       if (p.sittingOut) badges += '<span class="badge out">OUT</span>';
@@ -326,7 +346,12 @@ function initPlayerView() {
     sb.disabled = s.paused || s.ended;
     if (me) sb.textContent = me.sittingOut ? 'Return' : 'Sit Out';
 
-    if (s.ended) showToast('The host ended the game.');
+    if (s.ended) {
+      setText('waitMsg', 'Game over · Return to lobby');
+      const wait = document.getElementById('waitMsg');
+      wait.classList.remove('hidden');
+      wait.replaceChildren(Object.assign(document.createElement('a'), { href: 'index.html', textContent: 'Return to lobby' }));
+    }
   });
 
   bindActionButtonsOnce();
@@ -355,7 +380,7 @@ function initPlayerView() {
 
 /* ---------- HOST VIEW ---------- */
 function initHostView() {
-  let qrDone = false;
+
 
   connectAndReconnect((s) => {
     const me = renderGameArea(s);
@@ -364,21 +389,9 @@ function initHostView() {
     // game control button states
     document.getElementById('startBtn').disabled = !s.canStart;
     document.getElementById('pauseBtn').disabled = s.ended;
-    document.getElementById('endBtn').disabled = s.ended || s.inHand;
     document.getElementById('pauseBtn').textContent = s.paused ? 'Resume' : 'Pause';
 
-    // share box + QR (once)
-    if (!qrDone) {
-      const link = location.origin + '/index.html';
-      setText('shareLink', `${link}  (PIN required)`);
-      const qr = document.createElement('img');
-      qr.width = qr.height = 110;
-      qr.alt = 'Join table QR code';
-      qr.src = '/invite.svg?url=' + encodeURIComponent(link);
-      document.getElementById('qrcode').replaceChildren(qr);
-      qrDone = true;
-    }
-
+    updateHostControls(s);
     renderAdmin(s);
     if (s.ended) showToast('Game ended.');
   });
@@ -390,7 +403,10 @@ function initHostView() {
   document.getElementById('pauseBtn').onclick = () =>
     socket.emit('admin:pause', { paused: !(state && state.paused) });
   document.getElementById('endBtn').onclick = () => {
-    confirmAction('End the game for everyone?', 'End game', () => socket.emit('admin:end', {}));
+    if (state.ending) return socket.emit('admin:end', { cancel: true });
+    const handNumber = state.handNumber;
+    confirmAction(state.inHand ? 'Finish this hand, pay out the pot and close the table?' : 'End the game for everyone?',
+      state.inHand ? 'Finish after payout' : 'End game', () => socket.emit('admin:end', { handNumber }));
   };
 
   document.getElementById('adminToggle').onclick = () => {
@@ -402,6 +418,12 @@ function initHostView() {
     document.getElementById('adminToggle').textContent = showAdmin ? 'Back to Game' : 'Admin Panel';
   };
 
+  document.getElementById('saveSettings').onclick = () => {
+    socket.emit('admin:settings', {
+      disconnectSeconds: Number(document.getElementById('reconnectTime').value),
+      publicUrl: document.getElementById('publicUrl').value.trim(),
+    });
+  };
   document.getElementById('setBlindsBtn').onclick = () => {
     socket.emit('admin:setBlinds', {
       smallBlind: document.getElementById('aSB').value,
@@ -515,6 +537,14 @@ function renderAdmin(s) {
     row.appendChild(sitBtn);
 
     if (p.id !== s.youId) {
+      const transfer = document.createElement('button');
+      transfer.className = 'btn tiny';
+      transfer.textContent = 'Make host';
+      transfer.disabled = !p.connected || p.leaving;
+      transfer.onclick = () => confirmAction('Give admin controls to ' + p.name +
+        '? Keep the original server running.', 'Transfer host', () =>
+        socket.emit('admin:transferHost', { toPlayerId: p.id }));
+      row.appendChild(transfer);
       const kick = document.createElement('button');
       kick.className = 'btn fold tiny';
       kick.textContent = 'Kick';
@@ -533,10 +563,10 @@ function renderAdmin(s) {
   (s.ledger || []).forEach((l) => {
     const tr = document.createElement('tr');
     const netClass = l.netDollars >= 0 ? 'pos' : 'neg';
-    const sign = l.netDollars >= 0 ? '+' : '';
+    const sign = l.netDollars >= 0 ? '+' : '−';
     tr.innerHTML = `<td>${escapeHtml(l.name)}</td><td>$${l.boughtInDollars.toFixed(
       2
-    )}</td><td>$${l.chipValueDollars.toFixed(2)}</td><td class="${netClass}">${sign}$${l.netDollars.toFixed(
+    )}</td><td>$${l.chipValueDollars.toFixed(2)}</td><td class="${netClass}">${sign}$${Math.abs(l.netDollars).toFixed(
       2
     )}</td>`;
     tbody.appendChild(tr);

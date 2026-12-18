@@ -24,7 +24,7 @@ function createServer() {
   });
   const server = http.createServer(app);
   const io = new Server(server);
-  const table = attachTable(io, persistence);
+  const table = attachTable(io, persistence, { publicUrl: process.env.PUBLIC_URL });
   return { server, io, table };
 }
 

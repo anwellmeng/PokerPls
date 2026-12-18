@@ -26,3 +26,10 @@ Set `POKER_DATA_DIR` to isolate test games and `PORT` to change the default port
 ## Development
 
 Run `npm test -- --runInBand` or `npm run test:coverage`. The table integration tests use temporary folders and simulate the socket boundary. The browser pages are static files in `public/`. The HTTP entry point is `server.js`. Socket events and timers live in `lib/table.js`, hand transitions in `lib/hand-machine.js`, betting and side pots in `lib/game-engine.js`, card evaluation in `lib/poker-logic.js`, cash-outs and corrections in `lib/settlement.js`, and disk state in `lib/persistence.js`.
+
+## Hosting remotely
+
+- Open **Invite friends** to copy an invitation or scan the QR. On localhost, paste the public origin into **Admin Panel → Table settings** or set `PUBLIC_URL` before starting Node. The server generates the QR locally. Invites do not contain the PIN.
+- Refresh to reconnect, or select **Rejoin my seat** on the landing page. Keep the same browser profile and address. New seats cannot take an existing name. A disconnected player has 30 seconds on their turn by default (configurable from 5 to 180 seconds). They check if free or fold to a bet and automatically sit out the next hand. A pause suspends the timer. The grace period starts over on resume.
+- **Make host** transfers controls to another connected player. Both screens switch automatically. Hosting still depends on the original laptop and tunnel.
+- Choose **End after this hand** to close after the pot is awarded. You can cancel while the hand is live. **Copy settlement** includes chips bought, cash-outs, remaining stacks and net results. The host can return to the lobby after copying. Receipts remain in the data folder.
