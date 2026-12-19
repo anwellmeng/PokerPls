@@ -430,3 +430,16 @@ a { color:var(--accent); }
   .seat-label { min-height:46px; }
   .seatcards .pcard { --width:20px; }
 }
+
+/* Chat shares the width of the betting dock and stays in document flow. */
+.table-tools { flex-wrap:wrap; }
+#chatToggle[aria-expanded=true] { color:var(--mint); background:var(--panel2); }
+#chatBadge { background:var(--accent); color:var(--bg); border-radius:1em; padding:2px 6px; }
+#chatPanel { width:min(820px,100%); margin:0 auto 14px; background:var(--panel); border:1px solid var(--border); padding:10px; border-radius:14px; }
+#chatLog { height:clamp(80px,20dvh,200px); overflow:auto; overflow-anchor:none; padding:5px; }
+#chatLog:empty::before { content:"No messages yet. Chat clears when the game ends."; color:var(--muted); }
+#chatLog p { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; }
+#chatLog strong { color:var(--mint); }
+#chatForm { display:flex; gap:8px; margin-top:6px; }
+#chatInput { flex:1; min-width:0; padding:9px 12px; font-size:16px; border-radius:10px; border:1px solid var(--border); background:var(--bg); }
+#chatStatus { color:var(--accent); font-size:13px; }

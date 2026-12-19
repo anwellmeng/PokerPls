@@ -71,12 +71,14 @@ function showWarning(msg) {
 /* ---------- Connection setup ---------- */
 function connectAndReconnect(onState) {
   socket = io();
+  const chat = bindChat(socket);
   const sess = getSession();
 
   socket.on('connect', () => {
     if (sess && sess.playerId && sess.token) {
       socket.emit('room:reconnect', { playerId: sess.playerId, token: sess.token }, (res) => {
         if (!res.ok) {
+          chat.clear();
           clearSession();
           location.href = 'index.html';
         }
@@ -88,6 +90,7 @@ function connectAndReconnect(onState) {
 
   socket.on('game:state', (s) => {
     if (s.noGame) {
+      chat.clear();
       clearSession();
       location.href = 'index.html';
       return;
@@ -100,6 +103,7 @@ function connectAndReconnect(onState) {
     document.getElementById('connection').classList.add('hidden');
     document.body.classList.remove('offline');
     state = s;
+    chat.update(s);
     if (s.ended) clearSession();
     onState(s);
   });

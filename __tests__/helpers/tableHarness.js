@@ -23,6 +23,7 @@ function openTable(options = {}) {
   function client(event, data) {
     const socket = new EventEmitter();
     const c = {
+      messages: [],
       send(type, payload) {
         let reply;
         socket.emit(type, payload, value => { reply = JSON.parse(JSON.stringify(value)); });
@@ -32,6 +33,7 @@ function openTable(options = {}) {
       get me() { return c.state.players.find(p => p.id === c.state.youId); },
       disconnect() { c.send('disconnect'); },
     };
+    socket.on('chat:message', m => c.messages.push(m));
     socket.on('game:state', s => { c.state = JSON.parse(JSON.stringify(s)); });
     socket.on('admin:warning', d => { c.warning = d.message; });
     io.emit('connection', socket);
