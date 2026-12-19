@@ -27,6 +27,12 @@
         <button id="adminToggle" class="btn warn tiny">Admin Panel</button>
       </div>
     </header>
+    <div id="clockStrip" hidden>
+      <span id="clockActor"></span>
+      <strong id="turnClock" role="timer" aria-label="Decision time"></strong>
+      <span id="clockNote"></span>
+    </div>
+    <div class="sr-only" id="clockAlert" role="status"></div>
 
     <!-- QR / share -->
     <details id="shareBox" open>
@@ -59,6 +65,7 @@
           <div class="myhole" id="myHole" aria-label="Your cards"></div>
           <div class="my-meta">
             <span id="myStack"></span>
+            <span id="myBank"></span>
             <strong id="turnIndicator" role="status"></strong>
             <div id="waitMsg" class="wait hidden"></div>
           </div>

@@ -101,7 +101,7 @@ function chime() {
 function displayTurn(s, me) {
   const actor = s.players.find(p => p.id === s.currentTurn);
   const mine = !s.paused && s.inHand && s.currentTurn === me.id;
-  const tag = mine ? s.handNumber + '/' + s.stage : null;
+  const tag = mine ? (s.clock?.number ?? s.handNumber + '/' + s.stage) : null;
   if (tag && tag !== lastTurn) chime();
   lastTurn = tag;
   document.body.classList.toggle('my-turn', mine);
@@ -155,4 +155,82 @@ function bindTableTools() {
     chime();
   };
   updateSound();
+}
+
+// Project a server sample locally. No per-second socket events or state renders.
+function clockView(clock, bank, elapsed) {
+  const regular = Math.max(0, clock.regularMs - elapsed);
+  const reserve = Math.max(0, bank - Math.max(0, elapsed - clock.regularMs));
+  const offline = clock.offlineMs == null ? Infinity : Math.max(0, clock.offlineMs - elapsed);
+  const left = Math.min(regular + reserve, offline);
+  return { reserve, offline, left, phase: regular ? 'Turn' : 'Time bank',
+    phaseMs: regular || reserve, offlineFirst: offline < regular + reserve };
+}
+
+let clockInterval, announcedTurn, announcedBank, announcedLow;
+function renderClock(s, clock = s.clock, bank) {
+  clearInterval(clockInterval);
+  const el = id => document.getElementById(id);
+  const strip = el('clockStrip');
+  const me = s.players.find(p => p.id === s.youId);
+  const seconds = ms => Math.ceil(ms / 1000) + 's';
+  el('myBank').textContent = 'Bank ' + seconds(me.timeBankMs);
+  strip.hidden = !clock;
+  if (!clock) {
+    el('clockAlert').textContent = '';
+    return;
+  }
+  const actor = s.players.find(p => p.id === clock.actorId);
+  const mine = actor.id === s.youId;
+  const label = mine ? 'You' : actor.name;
+  const started = performance.now();
+  const seat = document.querySelector('.seat.active');
+  const balance = el('bank-' + actor.id);
+  if (announcedTurn !== clock.number) {
+    announcedTurn = clock.number;
+    announcedBank = announcedLow = false;
+    el('clockAlert').textContent = label + ' to act.';
+  }
+  el('clockActor').textContent = label;
+  function paint() {
+    const elapsed = s.paused ? 0 : Math.max(0, performance.now() - started);
+    const view = clockView(clock, bank ?? actor.timeBankMs, elapsed);
+    const {phase, phaseMs, reserve, left, offlineFirst} = view;
+    const spending = phase === 'Time bank';
+    const low = left <= 10000;
+    const action = actor.bet < s.currentBet ? 'fold' : 'check';
+    strip.classList.toggle('spending', spending);
+    strip.classList.toggle('urgent', low);
+    el('turnClock').textContent = phase + ' · ' + seconds(phaseMs);
+    const notes = [];
+    if (s.paused) notes.push('Paused');
+    if (left === 0) notes.push('Expired · Auto-' + action + (s.paused ? ' on resume' : ''));
+    else if (offlineFirst) notes.push('Offline · Auto-' + action + ' in ' + seconds(left));
+    el('clockNote').textContent = notes.join(' · ');
+    seat?.style.setProperty('--progress', (Math.min(phaseMs,left) / 60000 * 100) + '%');
+    seat?.classList.toggle('urgent', low);
+    const text = 'Bank ' + seconds(reserve);
+    if (mine) el('myBank').textContent = text;
+    if (balance) {
+      balance.textContent = text;
+      for (const button of balance.parentNode.querySelectorAll('button'))
+        button.disabled = actor.leaving || reserve >= 60000;
+    }
+    if (s.paused || !left) return;
+    const alerts = [];
+    if (spending && !announcedBank) {
+      announcedBank = true;
+      alerts.push('Using time bank.');
+    }
+    if (low && !announcedLow) {
+      announcedLow = true;
+      alerts.push(seconds(left) + ' left.');
+    }
+    if (alerts.length) {
+      el('clockAlert').textContent = label + ' · ' + alerts.join(' ');
+      if (mine) chime();
+    }
+  }
+  paint();
+  if (!s.paused) clockInterval = setInterval(paint, 200);
 }

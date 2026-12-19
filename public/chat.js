@@ -7,7 +7,8 @@ function bindChat(socket) {
   const older = byId('chatOlder'), input = byId('chatInput'), send = byId('chatSend');
   const status = byId('chatStatus'), badge = byId('chatBadge');
   let session, first, last, unread = 0, generation = 0;
-  let connected = false, sending = false, authorized = false;
+  let connected = false, sending = false, authorized = false, loading = false;
+  let newest = 0;
   const atEnd = () => list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
   function setUnread(n) {
     unread = n;
@@ -16,6 +17,7 @@ function bindChat(socket) {
   }
   function reset() {
     session = first = last = undefined;
+    newest = 0;
     setUnread(0);
     list.replaceChildren();
     older.hidden = true;
@@ -23,7 +25,7 @@ function bindChat(socket) {
   }
   function clear() {
     generation++;
-    authorized = connected = sending = false;
+    authorized = connected = sending = loading = false;
     reset();
     toggle.hidden = panel.hidden = true;
     toggle.setAttribute('aria-expanded','false');
@@ -46,13 +48,15 @@ function bindChat(socket) {
     if (!stick && !initial && message.playerId !== state.youId) setUnread(unread + 1);
   }
   function history(backward = false) {
-    if (!authorized || !socket.connected) return;
+    if (!authorized || !socket.connected || (!backward && loading)) return;
+    if (!backward) loading = true;
     const version = generation;
     const query = backward ? { session, before:first } : { session, after:last };
     if (backward) older.disabled = true;
     socket.timeout(8000).emit('chat:history', query, (err, page) => {
       if (version !== generation) return;
-      older.disabled = false;
+      if (!backward) loading = false;
+      else older.disabled = false;
       if (err) {
         status.textContent = 'History unavailable. Reopen chat to retry.';
         return;
@@ -72,7 +76,7 @@ function bindChat(socket) {
       } else {
         for (const message of page.messages) append(message, initial);
         last ??= 0;
-        if (last < page.total) history();
+        if (last < Math.max(page.total, newest)) history();
       }
       older.hidden = !(first > 1);
       connected = true;
@@ -82,12 +86,15 @@ function bindChat(socket) {
 
   socket.on('chat:message', message => {
     if (!authorized || !session) return; // initial history covers messages before its reply
-    if (message.session !== session || message.id > last + 1) return history();
+    if (message.session !== session) return history();
+    newest = Math.max(newest, message.id);
+    if (message.id > last + 1) return history();
     append(message);
   });
   socket.on('disconnect', () => {
     generation++;
-    connected = sending = false;
+    connected = sending = loading = false;
+    older.disabled = false;
     send.disabled = true;
     status.textContent = 'Offline. Messages won’t send until you reconnect.';
   });

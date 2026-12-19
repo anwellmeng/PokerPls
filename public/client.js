@@ -106,6 +106,15 @@ function connectAndReconnect(onState) {
     chat.update(s);
     if (s.ended) clearSession();
     onState(s);
+    renderClock(s);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !socket.connected || !state?.clock) return;
+    socket.timeout(5000).emit('game:clock', {}, (err, data) => {
+      if (!err && data.revision === state.revision && data.clock?.number === state.clock?.number)
+        renderClock(state, data.clock, data.bankMs);
+    });
   });
 
   socket.on('disconnect', () => {
@@ -526,6 +535,7 @@ function renderAdmin(s) {
       };
       row.appendChild(kick);
     }
+    bankControls(row, p, s.revision);
     pm.appendChild(row);
   });
 

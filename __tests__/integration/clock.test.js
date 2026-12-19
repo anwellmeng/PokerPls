@@ -125,6 +125,7 @@ test('pause freezes both clocks, including an already running offline grace', ()
   h.send('admin:pause',{paused:true});
   advance(75000);
   expect(read(h).clock).toMatchObject({regularMs:26655,offlineMs:9000});
+  advance(75000); // switching tabs while paused cannot start the clock
   h.send('admin:pause',{paused:false});
   advance(8999);
   expect(h.state.stage).toBe('preflop');
@@ -177,4 +178,34 @@ test('withdrawal advances the decision, all-in runout cancels it', () => {
   q.action('call');
   expect(g.state.clock).toBeNull();
   expect(g.state.stage).toBe('showdown');
+});
+
+test('second tab and visibility resync do not invalidate a pending action or write snapshots', () => {
+  const [h] = room.seats();
+  h.send('admin:start');
+  const rev = h.state.revision;
+  const save = jest.spyOn(room.store, 'saveGameState');
+  advance(65555);
+  const tab = room.client('reconnect',h.reply);
+  expect(tab.me.timeBankMs).toBe(54445);
+  expect(read(tab).revision).toBe(rev);
+  expect(save).not.toHaveBeenCalled();
+  h.action('call');
+  expect(h.me.bet).toBe(10);
+});
+
+test('host can restore an expired reserve while still paused after a crash', () => {
+  const [h,g] = room.seats();
+  h.send('admin:start');
+  jest.setSystemTime(Date.now()+125000);
+  room.restart(true);
+  const host = room.client('reconnect',h.reply);
+  room.client('reconnect',g.reply);
+  expect(host.me.timeBankMs).toBe(0);
+  grant(host,host);
+  host.send('admin:pause',{paused:false});
+  advance(14999);
+  expect(host.me.folded).toBe(false);
+  advance(1);
+  expect(host.me.folded).toBe(true);
 });
