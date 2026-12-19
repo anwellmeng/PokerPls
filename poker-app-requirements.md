@@ -7,7 +7,7 @@
 | **Deployment** | Locally hosted on your laptop; friends connect via browser over the internet (tunneling handled separately by host, e.g. ngrok) |
 | **Platform** | Web app — mobile-first, works in any phone browser. No install required. |
 | **Players** | 2–10 players (5–7 typical). One game at a time. |
-| **State** | In-memory on the server — no database needed for v1 |
+| **State** | Server state with local game snapshots and in-memory chat |
 
 ---
 
@@ -31,6 +31,23 @@
 - Dealer button, small blind, and big blind rotate each hand
 - 10-second countdown after a hand ends before the next hand is dealt automatically
 - Host sets blinds manually at any time
+
+---
+
+## Decision timing
+
+- The server gives each decision 60 seconds and automatically draws any extra time from the seat’s single 60-second reserve for that game.
+- The balance belongs to the player ID. Tabs, reconnects, rebuys, sitting out and changes of host preserve it. A newly admitted seat starts full.
+- Only the current host may add 15 seconds or refill to 60 seconds. Grants are capped, announced and logged. Players cannot request time.
+- The first deadline wins between decision time including the reserve and the disconnected player’s grace (default 30 seconds). Check when free or fold against a bet. Mark offline players to sit out.
+- Freeze regular, reserve and offline time during pauses and graceful shutdown. On crash recovery account for elapsed time through restart, then wait for Resume before enforcing any expiration.
+- Show the active player’s timer in both views, the personal balance by the controls, and all balances in the admin panel. Announce bank use and the final 10 seconds. Respect the Sound setting.
+
+## Table chat
+
+- Give all current seats one plain-text conversation, including during pauses and the final hand. Show unread messages, retain drafts on the open page and support replay on reconnect.
+- Page through the whole game in batches of 50. Accept up to 500 characters per message and five messages per five seconds per seat. Disable offline sending.
+- Derive identity from the authenticated seat. Remove access when a seat leaves. Clear chat on game end or restart. Never include chat in game saves, logs, receipts or browser storage.
 
 ---
 
@@ -93,7 +110,7 @@
 | Backend | Node.js + Express | Lightweight, runs from terminal on a laptop |
 | Real-time | Socket.io | Live game state sync across all connected devices |
 | Frontend | Vanilla HTML/CSS/JS | Single page per role (player view, host view). No build step. |
-| Persistence | In-memory | No database for v1 — game state lives in the server process |
+| Persistence | Local files | Save game state and clock durations. Keep chat in memory only. |
 | Tunneling | Host-managed | App runs on localhost; host exposes it externally (e.g. ngrok) |
 
 ---
@@ -105,4 +122,4 @@
 - Custom game types / dealer's choice
 - Native mobile app (TestFlight, Android)
 - Persistent hand history and stats across sessions
-- Chat or voice integration
+- Voice integration

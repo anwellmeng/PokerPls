@@ -27,6 +27,12 @@
         <button id="adminToggle" class="btn warn tiny">Admin Panel</button>
       </div>
     </header>
+    <div id="clockStrip" hidden>
+      <span id="clockActor"></span>
+      <strong id="turnClock" role="timer" aria-label="Decision time"></strong>
+      <span id="clockNote"></span>
+    </div>
+    <div class="sr-only" id="clockAlert" role="status"></div>
 
     <!-- QR / share -->
     <details id="shareBox" open>
@@ -59,6 +65,7 @@
           <div class="myhole" id="myHole" aria-label="Your cards"></div>
           <div class="my-meta">
             <span id="myStack"></span>
+            <span id="myBank"></span>
             <strong id="turnIndicator" role="status"></strong>
             <div id="waitMsg" class="wait hidden"></div>
           </div>
@@ -87,9 +94,19 @@
       </footer>
       <div class="table-tools">
         <button class="btn tiny" id="logToggle" aria-controls="log" aria-expanded="false">Action Log</button>
+        <button class="btn tiny" id="chatToggle" hidden aria-controls="chatPanel" aria-expanded="false">Chat <span id="chatBadge" hidden></span></button>
         <button id="revealBtn" class="btn tiny hidden">Reveal Cards</button>
         <button class="btn tiny" id="sitoutBtn">Sit Out</button>
       </div>
+      <section id="chatPanel" aria-label="Table chat" hidden>
+        <button type="button" class="btn tiny" id="chatOlder" hidden>Load older messages</button>
+        <div id="chatLog" role="log" aria-label="Table messages" tabindex="0"></div>
+        <form id="chatForm" autocomplete="off">
+          <input id="chatInput" aria-label="Message the table" placeholder="Message the table" enterkeyhint="send" />
+          <button class="btn primary tiny" id="chatSend" disabled>Send</button>
+        </form>
+        <div id="chatStatus" role="status"></div>
+      </section>
       <section class="log hidden" id="log"></section>
     </main>
 
@@ -146,6 +163,7 @@
     <script src="hosting.js"></script>
     <script src="/socket.io/socket.io.js"></script>
     <script src="table-ui.js"></script>
+    <script src="chat.js"></script>
     <script src="client.js"></script>
     <script>
       initHostView();

@@ -1,27 +1,38 @@
 'use strict';
 
 let lastInvite;
-let noticeTimer;
 let previousStarted = false;
 
 function updateNotice(s) {
-  clearInterval(noticeTimer);
   const el = document.getElementById('tableNotice');
-  function update() {
-    const info = [];
-    if (s.ending) info.push('Final hand · Game ends after payout');
-    const actor = s.players.find(p => p.id === s.currentTurn);
-    if (actor && s.disconnectDeadline) {
-      const remaining = Math.max(0, Math.ceil((s.disconnectDeadline - Date.now()) / 1000));
-      info.push(actor.name + ' offline · Auto-' + (actor.bet < s.currentBet ? 'fold' : 'check') + ' in ' + remaining + 's');
-    }
-    if (s.started && !s.inHand && !s.countdownEndsAt && !s.paused && !s.ended)
-      info.push(s.canStart ? 'Ready to deal · Host can press Start' : 'Waiting for two active players');
-    el.textContent = info.join(' · ');
-    el.classList.toggle('hidden', !info.length);
+  const info = [];
+  if (s.ending) info.push('Final hand · Game ends after payout');
+  if (s.started && !s.inHand && !s.countdownEndsAt && !s.paused && !s.ended)
+    info.push(s.canStart ? 'Ready to deal · Host can press Start' : 'Waiting for two active players');
+  el.textContent = info.join(' · ');
+  el.classList.toggle('hidden', !info.length);
+}
+
+function bankControls(row, p, revision) {
+  const box = document.createElement('div');
+  box.className = 'bank-controls';
+  const balance = document.createElement('strong');
+  balance.id = 'bank-' + p.id;
+  balance.textContent = 'Bank ' + Math.ceil(p.timeBankMs / 1000) + 's';
+  box.append(balance);
+  for (const [operation, label] of [['add', '+15 s'], ['refill', 'Refill to 60 s']]) {
+    const button = document.createElement('button');
+    button.className = 'btn tiny';
+    button.textContent = label;
+    button.setAttribute('aria-label', p.name + ' · ' + label);
+    button.disabled = p.leaving || p.timeBankMs >= 60000;
+    button.onclick = () => {
+      if (!socket.connected) return;
+      socket.emit('admin:timeBank', { playerId:p.id, operation, revision });
+    };
+    box.append(button);
   }
-  update();
-  if (s.disconnectDeadline) noticeTimer = setInterval(update, 500);
+  row.append(box);
 }
 
 async function copyText(text, success) {

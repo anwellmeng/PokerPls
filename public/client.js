@@ -71,12 +71,14 @@ function showWarning(msg) {
 /* ---------- Connection setup ---------- */
 function connectAndReconnect(onState) {
   socket = io();
+  const chat = bindChat(socket);
   const sess = getSession();
 
   socket.on('connect', () => {
     if (sess && sess.playerId && sess.token) {
       socket.emit('room:reconnect', { playerId: sess.playerId, token: sess.token }, (res) => {
         if (!res.ok) {
+          chat.clear();
           clearSession();
           location.href = 'index.html';
         }
@@ -88,6 +90,7 @@ function connectAndReconnect(onState) {
 
   socket.on('game:state', (s) => {
     if (s.noGame) {
+      chat.clear();
       clearSession();
       location.href = 'index.html';
       return;
@@ -100,8 +103,18 @@ function connectAndReconnect(onState) {
     document.getElementById('connection').classList.add('hidden');
     document.body.classList.remove('offline');
     state = s;
+    chat.update(s);
     if (s.ended) clearSession();
     onState(s);
+    renderClock(s);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !socket.connected || !state?.clock) return;
+    socket.timeout(5000).emit('game:clock', {}, (err, data) => {
+      if (!err && data.revision === state.revision && data.clock?.number === state.clock?.number)
+        renderClock(state, data.clock, data.bankMs);
+    });
   });
 
   socket.on('disconnect', () => {
@@ -285,7 +298,7 @@ function bindActionButtonsOnce() {
 
   const act = (type, amount) => {
     if (socket.connected && state && !state.paused)
-      socket.emit('game:action', { type, amount, revision: state.revision });
+      socket.emit('game:action', { type, amount, revision: state.revision, turnNumber: state.clock?.number });
   };
   fold.onclick = () => act('fold');
   cc.onclick = () => act(cc.dataset.act || 'check');
@@ -522,6 +535,7 @@ function renderAdmin(s) {
       };
       row.appendChild(kick);
     }
+    bankControls(row, p, s.revision);
     pm.appendChild(row);
   });
 

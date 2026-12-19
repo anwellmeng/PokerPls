@@ -29,7 +29,13 @@ function createServer() {
 }
 
 if (require.main === module) {
-  const { server } = createServer();
+  const { server, table } = createServer();
+  function shutdown() {
+    table.close();
+    process.exit(0);
+  }
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
   const port = process.env.PORT || 3000;
   server.listen(port, () => console.log('AnPoke running at http://localhost:' + port));
 }
