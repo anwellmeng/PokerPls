@@ -285,7 +285,7 @@ function bindActionButtonsOnce() {
 
   const act = (type, amount) => {
     if (socket.connected && state && !state.paused)
-      socket.emit('game:action', { type, amount, revision: state.revision });
+      socket.emit('game:action', { type, amount, revision: state.revision, turnNumber: state.clock?.number });
   };
   fold.onclick = () => act('fold');
   cc.onclick = () => act(cc.dataset.act || 'check');

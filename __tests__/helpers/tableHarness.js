@@ -7,24 +7,28 @@ const { attachTable } = require('../../lib/table');
 
 // Replace only the transport. Real game logic, timers, local persistence and
 // per-player serialization are exercised without opening a public port.
-function openTable() {
+function openTable(options = {}) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'home-poker-'));
   const before = process.env.POKER_DATA_DIR;
   process.env.POKER_DATA_DIR = folder;
   jest.resetModules();
   let io, table;
   const store = require('../../lib/persistence');
-  function restart() {
-    table?.close();
+  function restart(crash = false) {
+    table?.close({ crash });
     io = new EventEmitter();
-    table = attachTable(io, store);
+    table = attachTable(io, store, options);
   }
   restart();
   function client(event, data) {
     const socket = new EventEmitter();
     const c = {
-      send(type, payload) { socket.emit(type, payload); },
-      action(type, amount) { c.send('game:action', { type, amount }); },
+      send(type, payload) {
+        let reply;
+        socket.emit(type, payload, value => { reply = JSON.parse(JSON.stringify(value)); });
+        return reply;
+      },
+      action(type, amount) { c.send('game:action', { type, amount, revision: c.state.revision, turnNumber: c.state.clock?.number }); },
       get me() { return c.state.players.find(p => p.id === c.state.youId); },
       disconnect() { c.send('disconnect'); },
     };
