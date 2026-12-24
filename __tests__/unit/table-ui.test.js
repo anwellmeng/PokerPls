@@ -67,13 +67,14 @@ test('opt-in sound previews once, alerts on a new turn, and ignores duplicate up
   const update = change => ui.displayTurn({ ...hand, ...change }, me);
   update();
   expect(notes).toHaveLength(0);
-  expect(ui.document.title).toMatch(/^Your turn/);
+  expect(ui.document.title).toBe('Your turn · PokerPls · TEST');
   await elements.soundBtn.onclick();
   expect(notes).toEqual([[660, 0], [880, 0.1]]);
   update();
   expect(notes).toHaveLength(2);
   update({ currentTurn: 'b' });
   expect(elements.turnIndicator.textContent).toBe('Sam to act');
+  expect(ui.document.title).toBe('PokerPls · TEST');
   update();
   update();
   expect(notes).toHaveLength(4);

@@ -1,8 +1,8 @@
 'use strict';
 const { openTable } = require('../helpers/tableHarness');
 
-// Opt in with ANPOKE_REALTIME=1. Logical boundary tests use fake timers in clock.test.js.
-const live = process.env.ANPOKE_REALTIME === '1' ? test : test.skip;
+// Opt in with POKERPLS_REALTIME=1. Logical boundary tests use fake timers in clock.test.js.
+const live = process.env.POKERPLS_REALTIME === '1' ? test : test.skip;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 live('two live clocks: full timeout and an active partial bank with a host grant', async () => {
   const room = openTable();
