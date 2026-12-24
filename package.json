@@ -1,7 +1,7 @@
 {
-  "name": "poker-app",
+  "name": "pokerpls",
   "version": "1.0.0",
-  "description": "Locally-hosted multiplayer poker web app (Texas Hold'em + Omaha)",
+  "description": "Self-hosted Texas Hold’em and Omaha for 2–10 friends playing in a browser",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

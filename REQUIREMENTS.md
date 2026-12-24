@@ -1,10 +1,10 @@
-# Poker app — v1 requirements
+# PokerPls — v1 requirements
 
 ## Project overview
 
 | | |
 |---|---|
-| **Deployment** | Locally hosted on your laptop; friends connect via browser over the internet (tunneling handled separately by host, e.g. ngrok) |
+| **Deployment** | The host runs PokerPls on a computer and shares a link with friends through a tunnel such as ngrok. |
 | **Platform** | Web app — mobile-first, works in any phone browser. No install required. |
 | **Players** | 2–10 players (5–7 typical). One game at a time. |
 | **State** | Server state with local game snapshots and in-memory chat |
@@ -14,7 +14,7 @@
 ## Game modes
 
 - **v1:** Texas Hold'em (No-Limit)
-- **v1:** Omaha
+- **v1:** Four-card Omaha (No-Limit)
 - **Future:** Custom game types with custom rules
 
 ---
@@ -65,12 +65,12 @@
 
 ## Player interface (phone)
 
-- Join via shared link/QR code, or by entering a room code manually
-- Enter a display name on join; room is protected by a PIN/password set by the host
+- Join via a shared link or QR code. The room label helps players identify the table.
+- Enter a display name and the PIN set by the host
 - Hole cards hidden by default — visible only to the card owner
 - Player can choose to reveal their hole cards to the table after folding
 - Action buttons (fold, call, raise, check) shown only on the active player's turn
-- Folded players remain at the table — they see all community cards, the pot, and the full action log
+- Folded players remain at the table — they see all community cards, the pot, and the recent action log
 - Live chip counts visible for all players at all times
 - Running action log — bets, raises, folds, calls visible to everyone
 - **Sit out:** player can mark themselves as sitting out and will be skipped in betting rounds until they return
@@ -121,5 +121,5 @@
 - Tournament/blind timer with automatic level progression
 - Custom game types / dealer's choice
 - Native mobile app (TestFlight, Android)
-- Persistent hand history and stats across sessions
+- Cross-session statistics and hand history browser
 - Voice integration

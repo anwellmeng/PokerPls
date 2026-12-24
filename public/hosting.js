@@ -79,13 +79,13 @@ function updateInvite(s) {
   img.alt = 'Join table QR code';
   img.src = '/invite.svg?url=' + encodeURIComponent(link.href);
   qr.replaceChildren(img);
-  copy.onclick = () => copyText('Join my poker table at ' + link.href + ' — enter your name and the PIN I send separately.', 'Invite copied');
+  copy.onclick = () => copyText('Join my PokerPls table at ' + link.href + ' — enter your name and the PIN I send separately.', 'Invite copied');
 }
 
 function settlementText(s) {
   const money = n => (n < 0 ? '−' : '+') + '$' + Math.abs(n).toFixed(2);
   const hands = s.handNumber + (s.handNumber === 1 ? ' hand' : ' hands');
-  return ['AnPoke · ' + s.roomCode + ' · ' + hands + ' · ' + s.rate + ' chips/$',
+  return ['PokerPls · ' + s.roomCode + ' · ' + hands + ' · ' + s.rate + ' chips/$',
     ...s.ledger.map(p => p.name + ' · bought ' + p.buyInChips + ' · stack ' + p.stack +
       ' · cashed out ' + p.cashedOut + ' · net ' + p.netChips + ' chips (' + money(p.netDollars) + ')'),
   ].join('\n');

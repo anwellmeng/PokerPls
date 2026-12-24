@@ -109,7 +109,7 @@ function displayTurn(s, me) {
     actor ? mine ? 'Your turn' : actor.name + ' to act' :
     !s.started ? 'Waiting to start' : s.showdownResult ? 'Hand complete' : 'Between hands';
   document.getElementById('turnIndicator').textContent = message;
-  document.title = (mine ? 'Your turn · ' : '') + 'AnPoke · ' + s.roomCode;
+  document.title = (mine ? 'Your turn · ' : '') + 'PokerPls · ' + s.roomCode;
 }
 
 function bindTableTools() {

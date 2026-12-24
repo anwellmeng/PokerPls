@@ -1,55 +1,124 @@
-# AnPoke
+# PokerPls
 
-One private table for **2–10 people including the host**. Friends play in a phone or desktop browser. No accounts, installs for guests, or payments. Supports no-limit Texas Hold’em and four-card Omaha (exactly two hole cards and three community cards, with the same no-limit betting).
+**A free, self-hosted poker table for 2–10 friends.** One person runs the game on a computer and plays along. Everyone else joins from a phone, tablet, or laptop with a link and a room PIN. Guests need no account or app download.
 
-## Game night
+Play **no-limit Texas Hold’em** or **four-card no-limit Omaha**. PokerPls deals the cards, rotates the button, posts blinds, handles side pots, and awards each hand. The table includes chat, turn timers, and a chip ledger. PokerPls never collects or transfers money.
 
-Use Node.js 18 or newer. Run `npm ci`, then `npm start`. Visit http://localhost:3000/ and choose **Create Game**. Choose blinds, starting chips, chips per dollar and a PIN.
+[Join a game](#join-a-game) · [Host a game](#host-a-game) · [Invite friends](#invite-friends) · [Troubleshooting](#troubleshooting)
 
-For remote play, run a separate tunnel such as `ngrok http 3000`. Use the public HTTPS address to create the room so the link and QR code work for friends. Share that link and the PIN privately. Keep the laptop awake and the tunnel running. The four-character table label is informational.
+## Join a game
 
-Choose **Start** when at least two players have chips. The dealer button rotates, blinds post automatically and the next hand starts after 10 seconds. If the game is waiting for more active players, use Start when ready. Pause stops betting and the next deal. Blind changes apply on the next deal. A returning player posts a big blind instead of a small blind if needed.
+1. Open the link your friend sent or scan their QR code.
+2. Choose **Join Game**, enter a display name and the **Room PIN**, then select **Join Table**.
+3. Look for your seat at the bottom of the table. If a hand is underway, you’ll play on the next deal.
+
+Keep the link handy. If you lose your connection, reopen it in the same browser on the same device and choose **Rejoin my seat**. The four-character room label helps identify the table. You still need the host’s link to reach it.
+
+## Host a game
+
+Only the host needs to do the setup. Each running server handles one table, including the host’s seat.
+
+### 1. Get PokerPls
+
+Install the [LTS version of Node.js](https://nodejs.org/en/download/), which includes npm. [Download the ZIP](https://github.com/anwellmeng/PokerPls/archive/refs/heads/main.zip), extract it, and open Terminal or PowerShell in the folder containing `package.json`.
+
+<details>
+<summary>Prefer Git?</summary>
+
+```sh
+git clone https://github.com/anwellmeng/PokerPls.git
+cd PokerPls
+```
+
+</details>
+
+### 2. Start the table
+
+```sh
+npm ci
+npm start
+```
+
+The first command installs dependencies. The second starts the server. Leave that terminal open. Visit [localhost:3000](http://localhost:3000/) on the host computer and select **Create Game**. Enter your name, pick a game, set a fresh PIN, and select **Create Table**. The defaults give everyone 1,000 chips with 5/10 blinds. For a chips-only game, you can ignore the dollar amounts in the ledger.
+
+**Try it yourself first.** Open the same address in a second browser or a private window. Join with a different name and your PIN. Once both seats are connected, select **Start** in the host window. To finish the test, choose **End after this hand** and fold from the active seat.
+
+Next time, run `npm start` from the same folder. Run `npm ci` again after updating the dependencies.
+
+## Invite friends
+
+**Playing from different homes?** A tunnel gives your friends an HTTPS link that forwards their browsers to the game running on your computer. The address `localhost` only works on your own device.
+
+1. Create your table locally first. Then follow the [ngrok setup guide](https://ngrok.com/docs/start) to install ngrok and connect the host’s account. Its [free plan has usage limits](https://ngrok.com/docs/pricing-limits/free-plan-limits). You can also use another HTTPS tunnel that supports WebSockets.
+2. Leave PokerPls running. Open a **second terminal** and run `ngrok http 3000`.
+3. Copy the HTTPS forwarding address. In **Admin Panel → Table settings**, paste it into **Public invite address** and choose **Save settings**. Use just the address, without a path or query string.
+4. Choose **Back to Game → Invite friends**. Use **Copy invite** or share the QR code with your group. Send the PIN separately.
+5. Select **Start** when everyone is ready. Keep the host computer awake and both terminals open throughout the game.
+
+**On the same Wi-Fi?** If your network allows devices to reach each other, skip the tunnel. Use the host computer’s local network address with port 3000, for example `http://192.168.1.25:3000`. Replace the example IP with your own and enter this address in **Table settings**.
+
+> A GitHub Pages site can share these instructions and the download link. Every group still runs its own Node.js server for live play. Share the table’s invite link with players.
 
 ## At the table
 
-Your seat stays at the bottom. The gold outline marks the player to act, and the browser tab tells you when it's your turn. **Sound** plays a preview and turns on a two-note alert. Tap the page after a refresh to let the browser play sounds again. **Action Log** shows recent play.
+- **Cards.** In Hold’em, make the best five-card hand from your two cards and the board. In Omaha, use exactly two of your four cards and three from the board. A contested showdown reveals the remaining hands. Winning by folds keeps your cards private.
+- **Betting.** Choose **Raise** to set the total for this betting round. **Min**, **½ pot**, **Pot**, and **All-In** fill in the amount. Confirm with **Raise to**. Pot sizing includes the cost of calling first. At a three-player table with 5/10 blinds, the first player’s pot-sized raise is to 35.
+- **Time.** Each decision gets 60 seconds. Each seat also has a single 60-second bank for the game. Take 77 seconds on your first decision and you have 43 seconds in reserve. If time runs out, the server checks when possible and otherwise folds. Turn on **Sound** for alerts.
+- **Breaks.** **Sit Out** folds a live hand unless you’re already all-in. Choose **Return** to play again and post a big blind on your next deal. Rebuys, breaks, and reconnects preserve your time bank.
+- **Chat.** Everyone seated can read the conversation, including late arrivals. The latest 50 messages load first. Choose **Load older messages** to read earlier ones. Messages are limited to 500 characters and five sends per seat every five seconds. Chat clears when the game ends or the server restarts.
 
-**Raise** opens the slider and amount field. **Min**, **½ pot**, **Pot** and **All-In** fill in a total for this betting round. For the pot buttons, first include the cost of calling in the pot, then raise by the chosen fraction, rounded to the nearest chip and limited by the minimum raise and your stack. With 5/10 blinds and no other bets, the first player can select **Pot** to raise to 35. Press **Raise to** to submit.
+## Running game night
 
-## Turn clock and time bank
+Hands normally start 10 seconds after payout. **Pause** stops betting, freezes the clocks, and holds the next deal. Chat stays open.
 
-Each decision gets **60 seconds**. Each seat also starts with **60 seconds in reserve for the entire game**. If you take 77 seconds on your first decision, you have 43 seconds of reserve left. Unused regular time does not carry over. A new decision always gets its own minute, even when the same player opens the next street.
+| To do this | Host controls |
+| --- | --- |
+| Change the stakes | Set blinds in **Admin Panel**. Changes during a hand apply on the next deal. |
+| Give someone more time | Under **Players**, choose **+15 s** or **Refill to 60 s**. Only the host can grant time, up to 60 seconds. |
+| Add or remove chips | Approve requests under **Pending Rebuys** or adjust a stack. The ledger records additions as buy-ins and deductions as cash-outs. |
+| Correct a showdown | Choose winners for each pot under **Overrule Last Showdown**. Only the latest contested showdown can be corrected, once. A later win by folds leaves that option available. Check any shortfall warning. |
+| Hand over the controls | Select **Make host** for a connected player. The original computer still runs the server and tunnel. |
 
-The strip above the table shows whose turn it is and switches to **Time bank** automatically. The outline follows the active countdown. Your own bank appears beside your cards. With Sound enabled, you hear alerts on your turn, when you start using the bank, and in the last 10 seconds. The server decides the deadline. If time runs out it checks when free and folds against a bet. Connected players stay seated.
+To finish, choose **End after this hand** or **End Game** between hands. Use **Copy settlement** before leaving. Chip totals are authoritative and dollar amounts are rounded. Stop the tunnel and server with **Ctrl+C** in their respective terminals.
 
-Only the current host can grant time. Open **Admin Panel → Players** and select **+15 s** or **Refill to 60 s**. Both cap the bank at 60 seconds and work during a pause. Grants are announced to the table. Rebuys, new hands, sitting out, reconnecting, extra tabs and changing hosts leave the balance intact. Removing and readmitting a player creates a new seat with a new reserve.
+## Troubleshooting
 
-## Table chat
+| Problem | What to try |
+| --- | --- |
+| Friends can’t open the link | Check that the host computer is awake, both terminals are running, and the invite uses the current tunnel address. Test it on a phone with Wi-Fi turned off. |
+| **Copy invite** is disabled | Replace `localhost` in **Public invite address** with the tunnel or local network address and save. |
+| A player disconnected | Reopen the original link in the same browser profile. The default offline grace is 30 seconds on their turn, adjustable from 5 to 180 seconds. The earlier of that deadline and the turn plus bank deadline wins. An offline timeout also sits the player out. |
+| The game stopped dealing | Check for a pause and at least two connected players with chips who are sitting in. Choose **Start** if the table is waiting. |
+| The server restarted | Run `npm start` from the same folder, restore the original invite address if possible, and let players reconnect. Saved games reopen paused. Check the clocks before selecting **Resume**. |
 
-Select **Chat** beside **Action Log**. The badge counts unread messages. All seated players can chat during a pause, after folding and while sitting out. New arrivals can read prior messages. The latest 50 load first. Use **Load older messages** for earlier pages.
+## Privacy and recovery
 
-Messages are plain text, up to 500 characters and five sends per seat in five seconds. A draft stays on the open page during table updates. Offline messages never send automatically. If delivery is uncertain, check chat before resending. Refreshing or reconnecting retrieves messages from the same running server. The conversation lives in memory only and clears at game end or server restart, including when a saved game is recovered.
+Host games with people you trust. Anyone who can reach the server can open the landing page. The PIN controls joining an existing room. Keep invitations within the group and close the tunnel when you finish.
 
-## Housekeeping
+**Keep `data/` private.** This folder can contain the room PIN, reconnect tokens, deck, encryption key, game snapshot, hand history, and settlement records. Git ignores it by default. Never include it in a public download or bug report. Hidden hole cards are encrypted in snapshots by default, and hand history includes only revealed cards. The host controls the computer that holds the key.
 
-- A win by folds keeps the winner’s cards private. A contested showdown exposes the remaining hands. An all-in player stays eligible when sitting out or leaving. A player who sits out with a live stack folds immediately.
-- A rebuy is credited when the host approves it. Positive chip adjustments count as purchases and negative adjustments count as cash-outs. Removing a player preserves their contribution and final balance. At showdown, a removed raiser gets any uncalled excess back. If all contributors to a side pot have folded, matched chips stay with the highest remaining eligible pot.
-- Only the most recent contested showdown can be corrected, once. Select winners for each pot. A later fold-only win does not replace it. An unrecoverable amount triggers a warning. Resolve that difference manually.
-- Settle between hands using the host ledger. Live bets are outside players’ stacks. Dollar figures are rounded for display. Chip totals are authoritative.
+A normal shutdown saves the remaining turn time. After a crash, elapsed time counts against the active clocks until the first deadline. An expired turn waits for **Resume**. The host can restore depleted bank time before resuming.
 
-## Recovery
+<details>
+<summary><strong>Configuration and development</strong></summary>
 
-Use the same browser and address for reconnects. A saved game restarts paused. Ctrl+C or SIGTERM saves the remaining times. After a crash, elapsed wall time since the last save counts against the current turn and any running offline grace, up to the first deadline. An expired decision waits for Resume. The host can replenish a depleted bank before resuming. An expired offline grace still triggers the automatic action. Reconnect the host and players and choose Resume. The game snapshot is authoritative. Ledger, backup, rebuy and correction logs, hand history and final settlement receipts are in the ignored `data/` directory. Keep it private. It contains the PIN, reconnect tokens, deck and local encryption key. Hidden hole cards are encrypted in snapshots by default and omitted from new history entries. Only revealed cards belong in shared hand records. Do not share the data folder.
+Set environment variables before starting the server.
 
-Set `POKER_DATA_DIR` to isolate test games and `PORT` to change the default port. The server supports one room at a time.
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | Server port, default `3000`. Match this in your tunnel command. |
+| `PUBLIC_URL` | Default invite address, such as the HTTPS origin supplied by your tunnel. |
+| `POKER_DATA_DIR` | Alternative location for game files. Use a separate directory for test games. |
 
-## Development
+Run the standard tests or generate a coverage report.
 
-Run `npm test -- --runInBand` or `npm run test:coverage`. For a live timing check, run `ANPOKE_REALTIME=1 npm test -- --runInBand clock-realtime` and keep the computer awake for about five and a half minutes. The default suite uses simulated time for exact boundaries. The table integration tests use temporary folders and simulate the socket boundary. The browser pages are static files in `public/`. The HTTP entry point is `server.js`. Socket events and timers live in `lib/table.js`, hand transitions in `lib/hand-machine.js`, betting and side pots in `lib/game-engine.js`, card evaluation in `lib/poker-logic.js`, cash-outs and corrections in `lib/settlement.js`, and disk state in `lib/persistence.js`.
+```sh
+npm test -- --runInBand
+npm run test:coverage
+```
 
-## Hosting remotely
+For the optional real-time clock test, keep your computer awake for about five and a half minutes. On macOS or Linux, run `POKERPLS_REALTIME=1 npm test -- --runInBand clock-realtime`. In PowerShell, set `$env:POKERPLS_REALTIME = "1"` before running `npm test -- --runInBand clock-realtime`.
 
-- Open **Invite friends** to copy an invitation or scan the QR. On localhost, paste the public origin into **Admin Panel → Table settings** or set `PUBLIC_URL` before starting Node. The server generates the QR locally. Invites do not contain the PIN.
-- Refresh to reconnect, or select **Rejoin my seat** on the landing page. Keep the same browser profile and address. New seats cannot take an existing name. A disconnected player has 30 seconds on their turn by default (configurable from 5 to 180 seconds). The earlier of the offline grace and the regular plus reserve deadline wins. Offline timeouts check if free or fold to a bet and mark the player to sit out. Reconnecting in time cancels only the offline deadline. Pause freezes all three clocks. Resume continues from the remaining times. Grace changes apply to the next disconnect or offline turn.
-- **Make host** transfers controls to another connected player. Both screens switch automatically. Hosting still depends on the original laptop and tunnel.
-- Choose **End after this hand** to close after the pot is awarded. You can cancel while the hand is live. **Copy settlement** includes chips bought, cash-outs, remaining stacks and net results. The host can return to the lobby after copying. Receipts remain in the data folder.
+See the [game requirements](REQUIREMENTS.md) for the rules and planned features. The browser files live in `public/`. The server starts in `server.js`. In `lib/`, see `table.js` for Socket.IO events, `hand-machine.js` for hand flow, `game-engine.js` for betting and side pots, and `poker-logic.js` for hand evaluation. The clock, chat, ledger, and disk storage live in `turn-clock.js`, `table-chat.js`, `settlement.js`, and `persistence.js`.
+
+</details>
