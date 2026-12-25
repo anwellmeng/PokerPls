@@ -26,6 +26,15 @@ function clearSession() {
 let socket = null;
 let state = null;
 let countdownTimer = null;
+let armedPreAction = null;
+let preActionTimer = null;
+
+function cancelPreActionTimer() {
+  if (preActionTimer) {
+    clearTimeout(preActionTimer);
+    preActionTimer = null;
+  }
+}
 
 /* ---------- Card rendering ---------- */
 function renderCard(card, small) {
@@ -163,11 +172,13 @@ function renderGameArea(s) {
   const myHole = document.getElementById('myHole');
   if (myHole && me) {
     myHole.innerHTML = '';
-    if (me.hole && me.hole.length) {
-      me.hole.forEach((c) => myHole.appendChild(renderCard(c, false)));
+    const hole = me.hole || [];
+    myHole.classList.toggle('four-cards', hole.length > 2);
+    if (hole.length) {
+      hole.forEach((c) => myHole.appendChild(renderCard(c, false)));
     }
   }
-  setText('myStack', me ? `Your stack: ${me.stack}` : '');
+  setText('myStack', me ? `Stack: ${formatStack(me.stack)}` : '');
   const sit = document.getElementById('sitoutBtn');
   sit.disabled = s.paused || s.ended;
   sit.textContent = me.sittingOut ? 'Return' : 'Sit Out';
@@ -218,6 +229,51 @@ function startCountdown(endsAt) {
   countdownTimer = setInterval(update, 250);
 }
 
+function syncRaiseLabels(s, me) {
+  const input = document.getElementById('raiseInput');
+  const confirmBtn = document.getElementById('confirmRaise');
+  if (!input || !confirmBtn || !s || !me) return;
+  const maxRaiseTo = me.bet + me.stack;
+  confirmBtn.textContent = confirmRaiseLabel(input.value, s.currentBet, maxRaiseTo);
+}
+
+function renderPreActions(s, me) {
+  const box = document.getElementById('preActions');
+  if (!box) return;
+  const options = preActionOptions(s, me);
+  if (!options.length) {
+    box.classList.add('hidden');
+    box.replaceChildren();
+    return;
+  }
+  box.classList.remove('hidden');
+  box.replaceChildren();
+  for (const opt of options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn pre-btn';
+    const active = armedPreAction && armedPreAction.key === opt.key;
+    btn.setAttribute('aria-pressed', String(Boolean(active)));
+    btn.classList.toggle('selected', Boolean(active));
+    btn.textContent = opt.label;
+    btn.onclick = () => {
+      cancelPreActionTimer();
+      if (armedPreAction && armedPreAction.key === opt.key) {
+        armedPreAction = null;
+      } else {
+        armedPreAction = {
+          key: opt.key,
+          handNumber: s.handNumber,
+          stage: s.stage,
+          expectedCall: opt.expectedCall,
+        };
+      }
+      renderPreActions(state, state.players.find((p) => p.id === state.youId));
+    };
+    box.appendChild(btn);
+  }
+}
+
 /* ---------- Action controls (shared) ---------- */
 function wireActionControls(s, me) {
   const actions = document.getElementById('actionButtons');
@@ -225,16 +281,32 @@ function wireActionControls(s, me) {
   const waitMsg = document.getElementById('waitMsg');
   if (!actions) return;
 
+  armedPreAction = reconcilePreAction(armedPreAction, s, me);
   const myTurn = !s.paused && !s.ended && me && s.currentTurn === me.id && s.inHand && !me.folded && !me.allIn;
 
   if (myTurn) {
+    const preAction = resolvePreAction(armedPreAction, s, me);
+    armedPreAction = null;
+    renderPreActions(s, me);
+    if (preAction) {
+      cancelPreActionTimer();
+      const rev = s.revision;
+      const turnNumber = s.clock?.number;
+      preActionTimer = setTimeout(() => {
+        preActionTimer = null;
+        if (socket?.connected && state && !state.paused && state.revision === rev && state.clock?.number === turnNumber) {
+          socket.emit('game:action', { type: preAction, revision: rev, turnNumber });
+        }
+      }, 180);
+    }
+
     actions.classList.remove('hidden');
     waitMsg.classList.add('hidden');
 
     const toCall = s.currentBet - me.bet;
     const ccBtn = document.getElementById('checkCallBtn');
     if (toCall > 0) {
-      ccBtn.textContent = `Call ${Math.min(toCall, me.stack)}`;
+      ccBtn.textContent = `Call ${formatStack(Math.min(toCall, me.stack))}`;
       ccBtn.dataset.act = 'call';
     } else {
       ccBtn.textContent = 'Check';
@@ -255,12 +327,22 @@ function wireActionControls(s, me) {
     input.min = minRaiseTo;
     input.max = maxRaiseTo;
     if (!editing) input.value = minRaiseTo;
+
+    setText('minRaiseVal', formatStack(minRaiseTo));
+    setText('halfPotVal', formatStack(potRaise(s, 0.5)));
+    setText('potVal', formatStack(potRaise(s, 1)));
+    setText('allInVal', formatStack(maxRaiseTo));
+    syncRaiseLabels(s, me);
+
     // hide raise if can't raise (not enough chips to exceed)
     const raiseToggle = document.getElementById('raiseToggle');
+    raiseToggle.textContent = betActionLabel(toCall);
     raiseToggle.disabled = !s.canRaise;
   } else {
+    cancelPreActionTimer();
     actions.classList.add('hidden');
     showRaisePanel(false);
+    renderPreActions(s, me);
     if (s.paused || (s.inHand && me && !me.inHand)) {
       waitMsg.textContent = s.paused ? 'Game paused.' : 'Waiting for next hand.';
       waitMsg.classList.remove('hidden');
@@ -297,27 +379,58 @@ function bindActionButtonsOnce() {
   if (!fold) return;
 
   const act = (type, amount) => {
+    cancelPreActionTimer();
+    armedPreAction = null;
     if (socket.connected && state && !state.paused)
       socket.emit('game:action', { type, amount, revision: state.revision, turnNumber: state.clock?.number });
   };
-  fold.onclick = () => act('fold');
+  fold.onclick = () => {
+    cancelPreActionTimer();
+    const me = state?.players?.find((p) => p.id === state.youId);
+    if (state && me && state.currentBet === me.bet) {
+      return confirmAction('You can check for free. Fold anyway?', 'Fold', () => act('fold'));
+    }
+    act('fold');
+  };
   cc.onclick = () => act(cc.dataset.act || 'check');
-  raiseToggle.onclick = () => showRaisePanel(raisePanel.classList.contains('hidden'));
+  raiseToggle.onclick = () => {
+    cancelPreActionTimer();
+    showRaisePanel(raisePanel.classList.contains('hidden'));
+  };
   bindTableTools();
 
   const slider = document.getElementById('raiseSlider');
   const input = document.getElementById('raiseInput');
-  slider.oninput = () => (input.value = slider.value);
-  input.oninput = () => (slider.value = input.value);
+  const updateConfirm = () => {
+    const me = state?.players?.find((p) => p.id === state.youId);
+    syncRaiseLabels(state, me);
+  };
+  slider.oninput = () => {
+    input.value = slider.value;
+    updateConfirm();
+  };
+  input.oninput = () => {
+    slider.value = input.value;
+    updateConfirm();
+  };
 
   const choose = amount => {
     slider.value = amount;
     input.value = slider.value;
+    updateConfirm();
+  };
+  const stepBy = sign => {
+    const min = Number(slider.min);
+    const max = Number(slider.max);
+    const step = state?.bigBlind || 1;
+    choose(stepRaise(input.value, sign * step, min, max));
   };
   document.getElementById('minRaiseBtn').onclick = () => choose(slider.min);
   document.getElementById('allInBtn').onclick = () => choose(slider.max);
   document.getElementById('halfPotBtn').onclick = () => choose(potRaise(state, 0.5));
   document.getElementById('potBtn').onclick = () => choose(potRaise(state, 1));
+  document.getElementById('raiseDownBtn').onclick = () => stepBy(-1);
+  document.getElementById('raiseUpBtn').onclick = () => stepBy(1);
   document.getElementById('confirmRaise').onclick = () => {
     if (!input.reportValidity()) return;
     act('raise', Number(input.value));

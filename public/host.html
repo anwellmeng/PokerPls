@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>PokerPls — Host</title>
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -71,6 +71,7 @@
           </div>
         </div>
         <div class="decision">
+          <div id="preActions" class="pre-actions hidden" role="group" aria-label="Pre-actions"></div>
           <div id="actionButtons" class="actions hidden">
             <button id="foldBtn" class="btn fold">Fold</button>
             <button id="checkCallBtn" class="btn call">Check</button>
@@ -78,16 +79,18 @@
           </div>
           <div id="raisePanel" class="raise-panel hidden">
             <div class="presets">
-              <button class="btn tiny" id="minRaiseBtn">Min</button>
-              <button class="btn tiny" id="halfPotBtn">½ pot</button>
-              <button class="btn tiny" id="potBtn">Pot</button>
-              <button class="btn tiny" id="allInBtn">All-In</button>
+              <button type="button" class="btn tiny preset-btn" id="minRaiseBtn"><span>Min</span><small id="minRaiseVal"></small></button>
+              <button type="button" class="btn tiny preset-btn" id="halfPotBtn"><span>½ pot</span><small id="halfPotVal"></small></button>
+              <button type="button" class="btn tiny preset-btn" id="potBtn"><span>Pot</span><small id="potVal"></small></button>
+              <button type="button" class="btn tiny preset-btn" id="allInBtn"><span>All-In</span><small id="allInVal"></small></button>
             </div>
             <input type="range" aria-label="Raise slider" id="raiseSlider" />
             <div class="raise-row">
+              <button type="button" class="btn tiny step-btn" id="raiseDownBtn" aria-label="Decrease raise by big blind">−</button>
               <input type="number" inputmode="numeric" aria-label="Raise total" id="raiseInput" required />
-              <button class="btn raise" id="confirmRaise">Raise to</button>
-              <button class="btn tiny" aria-label="Cancel raise" id="cancelRaise">✕</button>
+              <button type="button" class="btn tiny step-btn" id="raiseUpBtn" aria-label="Increase raise by big blind">+</button>
+              <button type="button" class="btn raise" id="confirmRaise">Raise to</button>
+              <button type="button" class="btn tiny cancel-raise" aria-label="Cancel raise" id="cancelRaise">✕</button>
             </div>
           </div>
         </div>

@@ -137,3 +137,95 @@ test('one chime per bank transition or final warning, paused displays stay fixed
   expect(paint).toBeNull();
   expect(elements.clockNote.textContent).toMatch(/Expired.*resume/);
 });
+
+test('formatStack keeps exact values under 10k and compacts large stacks', () => {
+  const { ui } = loadUI();
+  expect(ui.formatStack(0)).toBe('0');
+  expect(ui.formatStack(450)).toBe('450');
+  expect(ui.formatStack(1000)).toBe('1,000');
+  expect(ui.formatStack(9999)).toBe('9,999');
+  expect(ui.formatStack(10000)).toBe('10k');
+  expect(ui.formatStack(12500)).toBe('12.5k');
+  expect(ui.formatStack(150000)).toBe('150k');
+  expect(ui.formatStack(1200000)).toBe('1.2M');
+});
+
+test('dynamic bet/raise labels and stepper clamp safely to bounds', () => {
+  const { ui } = loadUI();
+  expect(ui.betActionLabel(0)).toBe('Bet');
+  expect(ui.betActionLabel(20)).toBe('Raise');
+  expect(ui.confirmRaiseLabel(40, 0, 1000)).toBe('Bet 40');
+  expect(ui.confirmRaiseLabel(120, 40, 1000)).toBe('Raise to 120');
+  expect(ui.confirmRaiseLabel(1000, 40, 1000)).toBe('All-in 1,000');
+  expect(ui.confirmRaiseLabel(1200, 40, 1000)).toBe('All-in 1,000');
+  expect(ui.stepRaise(40, 10, 20, 100)).toBe(50);
+  expect(ui.stepRaise(25, -10, 20, 100)).toBe(20);
+  expect(ui.stepRaise(95, 10, 20, 100)).toBe(100);
+});
+
+test('pre-actions offer safe options, auto-cancel on price/street changes, and resolve cleanly', () => {
+  const { ui } = loadUI();
+  const base = {
+    handNumber: 3, stage: 'flop', inHand: true, paused: false, ended: false,
+    currentBet: 0, currentTurn: 'b',
+  };
+  const me = { id: 'a', inHand: true, folded: false, allIn: false, bet: 0, stack: 500 };
+
+  // No bet to face
+  expect(ui.preActionOptions(base, me)).toEqual([
+    { key: 'check-fold', label: 'Check / Fold' },
+    { key: 'check', label: 'Check' },
+  ]);
+  const armedCheck = { key: 'check', handNumber: 3, stage: 'flop' };
+  expect(ui.reconcilePreAction(armedCheck, base, me)).toBe(armedCheck);
+  // Someone bets -> auto-cancel Check
+  expect(ui.reconcilePreAction(armedCheck, { ...base, currentBet: 50 }, me)).toBeNull();
+  // Street changes -> auto-cancel
+  expect(ui.reconcilePreAction(armedCheck, { ...base, stage: 'turn' }, me)).toBeNull();
+  // Hand changes -> auto-cancel
+  expect(ui.reconcilePreAction(armedCheck, { ...base, handNumber: 4 }, me)).toBeNull();
+  // Resolves to check when free
+  expect(ui.resolvePreAction(armedCheck, { ...base, currentTurn: 'a' }, me)).toBe('check');
+
+  // Facing a bet
+  const facing = { ...base, currentBet: 50 };
+  expect(ui.preActionOptions(facing, me)).toEqual([
+    { key: 'check-fold', label: 'Fold' },
+    { key: 'call', label: 'Call 50', expectedCall: 50 },
+  ]);
+  const armedCall = { key: 'call', handNumber: 3, stage: 'flop', expectedCall: 50 };
+  expect(ui.reconcilePreAction(armedCall, facing, me)).toBe(armedCall);
+  // Someone raises -> auto-cancel Call 50
+  expect(ui.reconcilePreAction(armedCall, { ...facing, currentBet: 120 }, me)).toBeNull();
+  // Resolves to call when price unchanged
+  expect(ui.resolvePreAction(armedCall, { ...facing, currentTurn: 'a' }, me)).toBe('call');
+
+  // Check/Fold adapts safely
+  const armedCF = { key: 'check-fold', handNumber: 3, stage: 'flop' };
+  expect(ui.resolvePreAction(armedCF, { ...base, currentTurn: 'a' }, me)).toBe('check');
+  expect(ui.resolvePreAction(armedCF, { ...facing, currentTurn: 'a' }, me)).toBe('fold');
+
+  // Unavailable when it is already my turn or folded
+  expect(ui.preActionOptions({ ...base, currentTurn: 'a' }, me)).toEqual([]);
+  expect(ui.preActionOptions(base, { ...me, folded: true })).toEqual([]);
+});
+
+test('showRaisePanel replaces actions in place via raise-open class on decision', () => {
+  const { ui, elements } = loadUI();
+  const decisionToggle = jest.fn();
+  const panelToggle = jest.fn();
+  elements.raiseToggle = { setAttribute: jest.fn() };
+  elements.raisePanel = {
+    classList: { toggle: panelToggle },
+    closest: selector => (selector === '.decision' ? { classList: { toggle: decisionToggle } } : null),
+  };
+  ui.showRaisePanel(true);
+  expect(elements.raiseToggle.setAttribute).toHaveBeenCalledWith('aria-expanded', 'true');
+  expect(panelToggle).toHaveBeenCalledWith('hidden', false);
+  expect(decisionToggle).toHaveBeenCalledWith('raise-open', true);
+
+  ui.showRaisePanel(false);
+  expect(elements.raiseToggle.setAttribute).toHaveBeenCalledWith('aria-expanded', 'false');
+  expect(panelToggle).toHaveBeenCalledWith('hidden', true);
+  expect(decisionToggle).toHaveBeenCalledWith('raise-open', false);
+});
