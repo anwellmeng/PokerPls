@@ -7,6 +7,14 @@ const seatSlots = [
   [0,1,2,3,4,6,7,8,9], [0,1,2,3,4,5,6,7,8,9],
 ];
 
+function formatStack(chips) {
+  const n = Math.round(Number(chips) || 0);
+  const abs = Math.abs(n);
+  if (abs >= 1000000) return (n / 1000000).toFixed(abs >= 10000000 ? 0 : 1).replace(/\.0$/, '') + 'M';
+  if (abs >= 10000) return (n / 1000).toFixed(abs >= 100000 ? 0 : 1).replace(/\.0$/, '') + 'k';
+  return n.toLocaleString('en-US');
+}
+
 function renderSeats(s) {
   const table = document.getElementById('table');
   const hero = s.players.findIndex(p => p.id === s.youId);
@@ -36,7 +44,7 @@ function renderSeats(s) {
     title.textContent = p.name + (i === 0 ? ' (you)' : '');
     const stack = document.createElement('strong');
     stack.className = 'stack';
-    stack.textContent = p.stack + ' chips';
+    stack.textContent = formatStack(p.stack);
     identity.append(title, stack);
     label.append(avatar, identity);
     seat.append(label);
@@ -71,11 +79,67 @@ function potRaise(s, fraction) {
   return Math.min(me.bet + me.stack, s.currentBet + raise);
 }
 
+function betActionLabel(toCall) {
+  return toCall > 0 ? 'Raise' : 'Bet';
+}
+
+function confirmRaiseLabel(amount, currentBet, maxRaiseTo) {
+  if (amount == null || String(amount).trim() === '') return currentBet === 0 ? 'Bet' : 'Raise to';
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return currentBet === 0 ? 'Bet' : 'Raise to';
+  if (n >= maxRaiseTo) return 'All-in ' + formatStack(maxRaiseTo);
+  return (currentBet === 0 ? 'Bet ' : 'Raise to ') + formatStack(n);
+}
+
+function stepRaise(current, delta, min, max) {
+  const base = Number.isFinite(Number(current)) ? Number(current) : min;
+  return Math.max(min, Math.min(max, Math.round(base + delta)));
+}
+
+function preActionOptions(s, me) {
+  if (!s || !me || s.paused || s.ended || !s.inHand || !me.inHand || me.folded || me.allIn) return [];
+  if (s.currentTurn === me.id) return [];
+  const toCall = Math.max(0, s.currentBet - me.bet);
+  if (toCall === 0) {
+    return [
+      { key: 'check-fold', label: 'Check / Fold' },
+      { key: 'check', label: 'Check' },
+    ];
+  }
+  const callAmt = Math.min(toCall, me.stack);
+  return [
+    { key: 'check-fold', label: 'Fold' },
+    { key: 'call', label: 'Call ' + formatStack(callAmt), expectedCall: callAmt },
+  ];
+}
+
+function reconcilePreAction(armed, s, me) {
+  if (!armed || !s || !me || s.paused || s.ended || !s.inHand || !me.inHand || me.folded || me.allIn) return null;
+  if (armed.handNumber !== s.handNumber || armed.stage !== s.stage) return null;
+  const toCall = Math.max(0, s.currentBet - me.bet);
+  const callAmt = Math.min(toCall, me.stack);
+  if (armed.key === 'check' && toCall > 0) return null;
+  if (armed.key === 'call' && (toCall === 0 || callAmt !== armed.expectedCall)) return null;
+  return armed;
+}
+
+function resolvePreAction(armed, s, me) {
+  const valid = reconcilePreAction(armed, s, me);
+  if (!valid || s.currentTurn !== me.id) return null;
+  const toCall = Math.max(0, s.currentBet - me.bet);
+  if (valid.key === 'check-fold') return toCall > 0 ? 'fold' : 'check';
+  if (valid.key === 'check') return toCall === 0 ? 'check' : null;
+  if (valid.key === 'call') return toCall > 0 ? 'call' : null;
+  return null;
+}
+
 function showRaisePanel(open) {
   const panel = document.getElementById('raisePanel');
-  document.getElementById('raiseToggle').setAttribute('aria-expanded', String(open));
+  const toggle = document.getElementById('raiseToggle');
+  toggle.setAttribute('aria-expanded', String(open));
   panel.classList.toggle('hidden', !open);
-  if (open) panel.scrollIntoView({ block: 'nearest' });
+  const decision = panel.closest?.('.decision');
+  if (decision) decision.classList.toggle('raise-open', open);
 }
 
 let audioContext;
