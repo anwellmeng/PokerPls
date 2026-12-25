@@ -63,7 +63,7 @@ Next time, run `npm start` from the same folder. Run `npm ci` again after updati
 
 - **Cards.** In Hold’em, make the best five-card hand from your two cards and the board. In Omaha, use exactly two of your four cards and three from the board. A contested showdown reveals the remaining hands. Winning by folds keeps your cards private.
 - **Betting.** Choose **Raise** to set the total for this betting round. **Min**, **½ pot**, **Pot**, and **All-In** fill in the amount. Confirm with **Raise to**. Pot sizing includes the cost of calling first. At a three-player table with 5/10 blinds, the first player’s pot-sized raise is to 35.
-- **Time.** Each decision gets 60 seconds. Each seat also has a single 60-second bank for the game. Take 77 seconds on your first decision and you have 43 seconds in reserve. If time runs out, the server checks when possible and otherwise folds. Turn on **Sound** for alerts.
+- **Time.** Each decision gets 30 seconds. Each seat also has a single 60-second bank for the game. Take 47 seconds on your first decision and you have 43 seconds in reserve. If time runs out, the server checks when possible and otherwise folds. Turn on **Sound** for alerts.
 - **Breaks.** **Sit Out** folds a live hand unless you’re already all-in. Choose **Return** to play again and post a big blind on your next deal. Rebuys, breaks, and reconnects preserve your time bank.
 - **Chat.** Everyone seated can read the conversation, including late arrivals. The latest 50 messages load first. Choose **Load older messages** to read earlier ones. Messages are limited to 500 characters and five sends per seat every five seconds. Chat clears when the game ends or the server restarts.
 

@@ -354,7 +354,8 @@ function renderClock(s, clock = s.clock, bank) {
     if (left === 0) notes.push('Expired · Auto-' + action + (s.paused ? ' on resume' : ''));
     else if (offlineFirst) notes.push('Offline · Auto-' + action + ' in ' + seconds(left));
     el('clockNote').textContent = notes.join(' · ');
-    seat?.style.setProperty('--progress', (Math.min(phaseMs,left) / 60000 * 100) + '%');
+    const phaseMax = spending ? 60000 : 30000;
+    seat?.style.setProperty('--progress', (Math.min(phaseMs, left) / phaseMax * 100) + '%');
     seat?.classList.toggle('urgent', low);
     const text = 'Bank ' + seconds(reserve);
     if (mine) el('myBank').textContent = text;
