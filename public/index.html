@@ -29,10 +29,10 @@
 
       <!-- CREATE -->
       <form id="createForm" class="panel hidden">
-        <label>Your Name<input id="cName" maxlength="16" required /></label>
+        <label>Your Name<input id="cName" placeholder="Your table name" autocomplete="nickname" maxlength="16" required /></label>
         <label>Game Type
           <select id="cType">
-            <option value="holdem">Texas Hold'em (No-Limit)</option>
+            <option value="holdem">Texas Hold’em</option>
             <option value="omaha">Omaha</option>
           </select>
         </label>
@@ -41,9 +41,15 @@
           <label>Big Blind<input id="cBB" type="number" value="10" min="1" /></label>
         </div>
         <label>Starting Stack (chips)<input id="cStack" type="number" value="1000" min="1" /></label>
-        <label>Chips per $1<input id="cRate" type="number" value="100" min="1" /></label>
-        <label>Reconnect grace (seconds)<input id="cTimeout" type="number" value="30" min="5" max="180" required /></label>
         <label>Room PIN<input id="cPin" placeholder="Choose a PIN" inputmode="numeric" required /></label>
+        <label class="checkbox-row"><input id="cIncludePin" type="checkbox" /> Include PIN in invite link</label>
+        <details class="advanced-settings">
+          <summary>Advanced settings</summary>
+          <div class="row">
+            <label>Chips per $1<input id="cRate" type="number" value="100" min="1" /></label>
+            <label>Reconnect grace (s)<input id="cTimeout" type="number" value="30" min="5" max="180" required /></label>
+          </div>
+        </details>
         <button type="submit" class="btn primary big">Create Table</button>
         <p class="err" id="createErr"></p>
       </form>
@@ -64,6 +70,12 @@
       });
 
       socket = io();
+      const urlPin = new URLSearchParams(location.search).get('pin');
+      if (urlPin) {
+        const pinInput = document.getElementById('joinPin');
+        pinInput.value = urlPin;
+        document.getElementById('joinName')?.focus();
+      }
       const last = getSession();
       const rejoin = document.getElementById('rejoin');
       if (last?.token) {
@@ -107,6 +119,7 @@
           disconnectSeconds: document.getElementById('cTimeout').value,
           rate: document.getElementById('cRate').value,
           pin: document.getElementById('cPin').value.trim(),
+          includePinInInvite: document.getElementById('cIncludePin').checked,
         };
         socket.emit('room:create', data, (res) => {
           if (!res.ok) {

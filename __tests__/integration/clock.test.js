@@ -12,7 +12,7 @@ test('only elapsed reserve is charged, resync and illegal actions do not publish
   const [h, g] = room.seats();
   h.send('admin:start');
   const rev = h.state.revision;
-  advance(59999);
+  advance(29999);
   expect(read(h)).toMatchObject({ clock: { regularMs: 1 }, bankMs: 60000 });
   advance(1);
   expect(read(g)).toMatchObject({ clock: { regularMs: 0 }, bankMs: 60000 });
@@ -22,21 +22,21 @@ test('only elapsed reserve is charged, resync and illegal actions do not publish
   h.action('call');
   expect(h.me.timeBankMs).toBe(43000);
   const first = g.state.clock.number;
-  advance(61111);
+  advance(31111);
   g.action('check');
   expect(g.state.currentTurn).toBe(g.me.id);
-  expect(g.state.clock).toMatchObject({ number: first + 1, regularMs: 60000 });
+  expect(g.state.clock).toMatchObject({ number: first + 1, regularMs: 30000 });
   expect(g.me.timeBankMs).toBe(58889);
   g.send('game:action', {type:'fold', revision:g.state.revision, turnNumber:first});
   expect(g.me.folded).toBe(false);
   g.action('raise', 40);
-  expect(read(h)).toMatchObject({ clock: { regularMs: 60000 }, bankMs: 43000 });
-  advance(103000);
+  expect(read(h)).toMatchObject({ clock: { regularMs: 30000 }, bankMs: 43000 });
+  advance(73000);
   expect(h.me).toMatchObject({ timeBankMs:0, folded:true, sittingOut:false });
   expect(h.state.clock).toBeNull();
   advance(10000);
   expect(h.me.timeBankMs).toBe(0);
-  expect(h.state.clock.regularMs).toBe(60000);
+  expect(h.state.clock.regularMs).toBe(30000);
 });
 
 test.each(['game:action', 'admin:pause', 'admin:timeBank'])('late %s cannot beat a delayed timer', event => {
@@ -59,19 +59,19 @@ test('checks for free exactly once and grants a fresh decision on the next stree
   const [h,g] = room.seats();
   h.send('admin:start');
   h.action('call');
-  advance(119999);
+  advance(89999);
   expect(h.state.stage).toBe('preflop');
   advance(1);
   expect(h.state.stage).toBe('flop');
   expect(g.me).toMatchObject({ timeBankMs:0, folded:false, sittingOut:false });
-  expect(read(g).clock.regularMs).toBe(60000);
+  expect(read(g).clock.regularMs).toBe(30000);
 });
 
 test('host grants are capped, applied once, pause-safe, and follow host transfer', () => {
   const [h, g] = room.seats();
   const tab = room.client('reconnect', h.reply);
   h.send('admin:start');
-  advance(92000);
+  advance(62000);
   const rev = h.state.revision;
   grant(g,h);
   grant(h,h,'invented');
@@ -98,7 +98,7 @@ test('host grants are capped, applied once, pause-safe, and follow host transfer
 test('late seats, disconnect, other withdrawals, settings and rebuys do not restart time', () => {
   const [h,g,q] = room.seats(3);
   h.send('admin:start');
-  advance(73000);
+  advance(43000);
   const late = room.client('join',{name:'Late',pin:'1234'});
   expect(late.me.timeBankMs).toBe(60000);
   h.send('player:rebuyRequest',{amount:100});
@@ -121,13 +121,13 @@ test('pause freezes both clocks, including an already running offline grace', ()
   h.action('call');
   advance(12345);
   g.disconnect();
-  advance(21000);
+  advance(11000);
   h.send('admin:pause',{paused:true});
   advance(75000);
-  expect(read(h).clock).toMatchObject({regularMs:26655,offlineMs:9000});
+  expect(read(h).clock).toMatchObject({regularMs:6655,offlineMs:19000});
   advance(75000); // switching tabs while paused cannot start the clock
   h.send('admin:pause',{paused:false});
-  advance(8999);
+  advance(18999);
   expect(h.state.stage).toBe('preflop');
   advance(1);
   expect(h.state.stage).toBe('flop');
@@ -136,7 +136,7 @@ test('pause freezes both clocks, including an already running offline grace', ()
 test('graceful shutdown freezes the bank, crash spends elapsed time only up to expiry', () => {
   const [h,g] = room.seats();
   h.send('admin:start');
-  advance(71000);
+  advance(41000);
   room.restart();
   advance(600000);
   const host = room.client('reconnect',h.reply);
@@ -164,16 +164,16 @@ test('legacy snapshots migrate once and preserve an empty bank', () => {
   room.restart(true);
   const host = room.client('reconnect',h.reply);
   expect(host.state.players.map(p=>p.timeBankMs)).toEqual([60000,0]);
-  expect(host.state.clock.regularMs).toBe(60000);
+  expect(host.state.clock.regularMs).toBe(30000);
 });
 
 test('withdrawal advances the decision, all-in runout cancels it', () => {
   const [h,g,q] = room.seats(3);
   h.send('admin:start');
-  advance(75000);
+  advance(45000);
   h.send('player:sitout',{sitOut:true});
   expect(h.me.timeBankMs).toBe(45000);
-  expect(g.state.clock).toMatchObject({ actorId:g.me.id, regularMs:60000 });
+  expect(g.state.clock).toMatchObject({ actorId:g.me.id, regularMs:30000 });
   g.action('raise',1000);
   q.action('call');
   expect(g.state.clock).toBeNull();
@@ -185,7 +185,7 @@ test('second tab and visibility resync do not invalidate a pending action or wri
   h.send('admin:start');
   const rev = h.state.revision;
   const save = jest.spyOn(room.store, 'saveGameState');
-  advance(65555);
+  advance(35555);
   const tab = room.client('reconnect',h.reply);
   expect(tab.me.timeBankMs).toBe(54445);
   expect(read(tab).revision).toBe(rev);

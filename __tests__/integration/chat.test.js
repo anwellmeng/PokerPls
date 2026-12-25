@@ -45,7 +45,7 @@ test('pending raise, revision and deadlines are independent of chat, even across
   jest.advanceTimersByTime(5000);
   expect(send(tab,'allowed').ok).toBe(true);
   h.send('game:action',{revision, turnNumber:clock.number, type:'raise', amount:50});
-  expect(h.me).toMatchObject({bet:50,timeBankMs:45000});
+  expect(h.me).toMatchObject({bet:50,timeBankMs:15000});
 });
 
 test('initial page, backwards history and reconnect replay have no gaps', () => {

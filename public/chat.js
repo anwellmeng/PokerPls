@@ -100,7 +100,12 @@ function bindChat(socket) {
   });
   toggle.onclick = () => {
     panel.hidden = !panel.hidden;
+    if (!panel.hidden) {
+      document.getElementById('log')?.classList?.add('hidden');
+      document.getElementById('logToggle')?.setAttribute('aria-expanded', 'false');
+    }
     toggle.setAttribute('aria-expanded', String(!panel.hidden));
+    if (typeof syncDrawer === 'function') syncDrawer();
     if (!panel.hidden) {
       if (!connected) history();
       list.scrollTop = list.scrollHeight;

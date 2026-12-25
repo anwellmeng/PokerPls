@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#091112" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PokerPls" />
     <title>PokerPls — Host</title>
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -12,37 +15,34 @@
     <div id="warning" class="warning hidden"></div>
 
     <header class="topbar host-topbar">
-      <div class="wordmark"><span class="brand-mark" aria-hidden="true">♠</span>PokerPls</div>
+      <div class="wordmark"><span class="brand-mark" aria-hidden="true">♠</span><span class="wordmark-text">PokerPls</span></div>
       <div class="topinfo">
         <span id="roomCode" class="chip-pill big-pill"></span>
         <span id="seated" class="chip-pill"></span>
         <span id="blinds" class="chip-pill"></span>
         <span id="gameType" class="chip-pill"></span>
       </div>
-      <div class="host-controls">
-        <button id="soundBtn" class="btn tiny sound" aria-pressed="false">Sound off</button>
-        <button id="startBtn" class="btn primary tiny">Start</button>
-        <button id="pauseBtn" class="btn tiny">Pause</button>
-        <button id="endBtn" class="btn fold tiny">End Game</button>
-        <button id="adminToggle" class="btn warn tiny">Admin Panel</button>
+      <div class="header-actions">
+        <button id="inviteBtn" type="button" class="btn tiny" aria-expanded="false" aria-controls="shareBox">Invite</button>
+        <button id="adminToggle" type="button" class="btn warn tiny">Admin</button>
+        <button id="menuBtn" type="button" class="btn tiny icon-btn" aria-haspopup="dialog" aria-label="Host menu">⋯</button>
       </div>
     </header>
-    <div id="clockStrip" hidden>
-      <span id="clockActor"></span>
-      <strong id="turnClock" role="timer" aria-label="Decision time"></strong>
-      <span id="clockNote"></span>
-    </div>
     <div class="sr-only" id="clockAlert" role="status"></div>
 
-    <!-- QR / share -->
-    <details id="shareBox" open>
+    <!-- QR / share (collapsed by default) -->
+    <details id="shareBox">
       <summary>Invite friends</summary>
       <div class="share">
         <div id="qrcode"></div>
         <div class="share-text">
           <code id="shareLink"></code>
           <p id="shareNote"></p>
-          <button id="copyInvite" class="btn primary tiny">Copy invite</button>
+          <div class="share-actions">
+            <button type="button" id="shareInvite" class="btn primary tiny" hidden>Share</button>
+            <button type="button" id="copyInvite" class="btn primary tiny">Copy invite</button>
+            <button type="button" id="copyCode" class="btn tiny">Copy code</button>
+          </div>
         </div>
       </div>
     </details>
@@ -61,15 +61,25 @@
         <section class="table" aria-label="Players" id="table"></section>
       </div>
       <footer class="action-dock">
+        <div class="dock-status">
+          <strong id="turnIndicator" role="status"></strong>
+          <div id="clockStrip" hidden>
+            <span id="clockActor" class="sr-only"></span>
+            <strong id="turnClock" role="timer" aria-label="Decision time"></strong>
+            <span id="clockNote"></span>
+          </div>
+          <button type="button" id="drawerActBtn" class="btn warn tiny drawer-act-btn">Act ▾</button>
+        </div>
         <div class="your-hand">
           <div class="myhole" id="myHole" aria-label="Your cards"></div>
           <div class="my-meta">
+            <span id="myHandName" class="hand-name"></span>
             <span id="myStack"></span>
             <span id="myBank"></span>
-            <strong id="turnIndicator" role="status"></strong>
             <div id="waitMsg" class="wait hidden"></div>
           </div>
         </div>
+        <button id="startBtn" type="button" class="btn primary start-cta hidden">Start Hand</button>
         <div class="decision">
           <div id="preActions" class="pre-actions hidden" role="group" aria-label="Pre-actions"></div>
           <div id="actionButtons" class="actions hidden">
@@ -99,23 +109,34 @@
         <button class="btn tiny" id="logToggle" aria-controls="log" aria-expanded="false">Action Log</button>
         <button class="btn tiny" id="chatToggle" hidden aria-controls="chatPanel" aria-expanded="false">Chat <span id="chatBadge" hidden></span></button>
         <button id="revealBtn" class="btn tiny hidden">Reveal Cards</button>
-        <button class="btn tiny" id="sitoutBtn">Sit Out</button>
       </div>
-      <section id="chatPanel" aria-label="Table chat" hidden>
-        <button type="button" class="btn tiny" id="chatOlder" hidden>Load older messages</button>
-        <div id="chatLog" role="log" aria-label="Table messages" tabindex="0"></div>
-        <form id="chatForm" autocomplete="off">
-          <input id="chatInput" aria-label="Message the table" placeholder="Message the table" enterkeyhint="send" />
-          <button class="btn primary tiny" id="chatSend" disabled>Send</button>
-        </form>
-        <div id="chatStatus" role="status"></div>
-      </section>
-      <section class="log hidden" id="log"></section>
+      <div id="drawerSheet" class="drawer-sheet hidden" aria-label="Chat and action log">
+        <div class="drawer-bar">
+          <div class="drawer-tabs" role="tablist">
+            <button type="button" class="drawer-tab" id="tabChatBtn" role="tab">Chat</button>
+            <button type="button" class="drawer-tab" id="tabLogBtn" role="tab">Action Log</button>
+          </div>
+          <button type="button" class="btn tiny drawer-close" id="drawerClose" aria-label="Close drawer">✕</button>
+        </div>
+        <section id="chatPanel" aria-label="Table chat" hidden>
+          <button type="button" class="btn tiny" id="chatOlder" hidden>Load older messages</button>
+          <div id="chatLog" role="log" aria-label="Table messages" tabindex="0"></div>
+          <form id="chatForm" autocomplete="off">
+            <input id="chatInput" aria-label="Message the table" placeholder="Message the table" enterkeyhint="send" />
+            <button class="btn primary tiny" id="chatSend" disabled>Send</button>
+          </form>
+          <div id="chatStatus" role="status"></div>
+        </section>
+        <section class="log hidden" id="log"></section>
+      </div>
     </main>
 
     <!-- ADMIN PANEL -->
     <main id="adminView" class="admin hidden">
-      <h2>Admin Panel</h2>
+      <div class="admin-header">
+        <h2>Admin Panel</h2>
+        <button type="button" class="btn warn tiny" id="adminBackTop">Back to Game</button>
+      </div>
 
       <section class="admin-section">
         <h3>Table settings</h3>
@@ -160,8 +181,25 @@
           <tbody></tbody>
         </table>
       </section>
-      <a class="btn primary hidden" id="newTable" href="index.html">Return to lobby</a>
+      <div class="admin-footer">
+        <button type="button" class="btn" id="adminBackBottom">Back to Game</button>
+        <a class="btn primary hidden" id="newTable" href="index.html">Return to lobby</a>
+      </div>
     </main>
+
+    <dialog id="tableMenu" class="menu-dialog" aria-label="Host menu">
+      <div class="menu-header">
+        <strong>Host Menu</strong>
+        <button type="button" class="btn tiny" id="menuClose" aria-label="Close menu">✕</button>
+      </div>
+      <div class="menu-items">
+        <button id="soundBtn" class="btn sound" aria-pressed="false">Sound off</button>
+        <button id="sitoutBtn" class="btn">Sit Out</button>
+        <button id="pauseBtn" class="btn">Pause</button>
+        <hr class="menu-sep" />
+        <button id="endBtn" class="btn fold">End Game</button>
+      </div>
+    </dialog>
 
     <script src="hosting.js"></script>
     <script src="/socket.io/socket.io.js"></script>
