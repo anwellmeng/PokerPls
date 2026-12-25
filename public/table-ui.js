@@ -84,6 +84,7 @@ function betActionLabel(toCall) {
 }
 
 function confirmRaiseLabel(amount, currentBet, maxRaiseTo) {
+  if (amount == null || String(amount).trim() === '') return currentBet === 0 ? 'Bet' : 'Raise to';
   const n = Number(amount);
   if (!Number.isFinite(n)) return currentBet === 0 ? 'Bet' : 'Raise to';
   if (n >= maxRaiseTo) return 'All-in ' + formatStack(maxRaiseTo);

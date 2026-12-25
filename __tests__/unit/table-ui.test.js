@@ -156,6 +156,9 @@ test('dynamic bet/raise labels and stepper clamp safely to bounds', () => {
   expect(ui.betActionLabel(20)).toBe('Raise');
   expect(ui.confirmRaiseLabel(40, 0, 1000)).toBe('Bet 40');
   expect(ui.confirmRaiseLabel(120, 40, 1000)).toBe('Raise to 120');
+  expect(ui.confirmRaiseLabel('', 0, 1000)).toBe('Bet');
+  expect(ui.confirmRaiseLabel('   ', 40, 1000)).toBe('Raise to');
+  expect(ui.confirmRaiseLabel(null, 40, 1000)).toBe('Raise to');
   expect(ui.confirmRaiseLabel(1000, 40, 1000)).toBe('All-in 1,000');
   expect(ui.confirmRaiseLabel(1200, 40, 1000)).toBe('All-in 1,000');
   expect(ui.stepRaise(40, 10, 20, 100)).toBe(50);
