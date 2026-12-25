@@ -85,12 +85,12 @@ Written 2026-12-25 following an iPhone mobile inspection (390×844 and 375×667)
 
 ---
 
-## Open Decisions to Confirm Before Implementing Tiers 2 & 3
+## Resolved Decisions (Implemented on `feat/mobile-tiers-2-3-ux`)
 
-1. **Menu grouping for Host:** Should `Pause` stay visible on the main screen (e.g., as an icon) or move inside the `⋯ Menu` alongside `End Game`?
-2. **Made-hand helper & winning 5 cards:** Compute `myHandName` and `winningCards` on the server (`lib/table.js`) so the rules have a single source of truth, or keep it strictly client-side?
-3. **Chat drawer behavior when it's your turn:** Overlay the lower dock (dismissible with one tap) or split-screen below compact cards so hole cards remain visible while typing?
-4. **Native Share / Room Code:** Should the invite link ever include the PIN as a query param (convenient), or stay strictly separate (current privacy posture in `hosting.js`: *"Share the PIN separately"*)?
+1. **Menu grouping for Host:** Moved `Pause` (alongside `End Game`, `Sound`, `Sit Out`) into the `⋯ Menu`.
+2. **Made-hand helper & winning 5 cards:** Computed `myHandName` and `winningCards` on the server (`lib/poker-logic.js`, `lib/hand-machine.js`, `lib/table.js`).
+3. **Chat drawer behavior when it's your turn:** **Option B — Split-Screen + Compact Cards** (pins compact hole cards, `myHandName`, integrated countdown timer, and one-tap `Act ▾` button right above the tabbed Chat/Log drawer).
+4. **Native Share / Room Code:** Added a toggleable **"Include PIN in invite link"** checkbox when creating a room (appends `?pin=...` to the invite link when enabled and auto-fills `#joinPin` on load).
 
 ## Verification Checklist
 

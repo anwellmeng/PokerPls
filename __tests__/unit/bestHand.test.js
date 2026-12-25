@@ -1,6 +1,6 @@
 'use strict';
 
-const { bestHand } = require('../../lib/poker-logic');
+const { bestHand, bestHandWithCards, describeHand } = require('../../lib/poker-logic');
 
 describe('bestHand — Hold\'em', () => {
   test('uses both hole cards to make royal flush', () => {
@@ -86,5 +86,29 @@ describe('bestHand — Omaha (exactly 2 hole + 3 community)', () => {
     const result = bestHand(['Ac', 'Kc', 'Qc', 'Jc'], ['Tc', '9c', '8c', '2d', '3d'], 'omaha');
     expect(result.cat).toBe(8);
     expect(result.tiebreak[0]).toBe(12); // Q-high SF
+  });
+});
+
+describe('bestHandWithCards & describeHand', () => {
+  test('returns the exact 5 winning cards for Hold\'em and Omaha', () => {
+    const he = bestHandWithCards(['Ah', 'Kh'], ['Qh', 'Jh', 'Th', '2c', '3d'], 'holdem');
+    expect(he.cat).toBe(8);
+    expect(he.cards).toHaveLength(5);
+    expect(new Set(he.cards)).toEqual(new Set(['Ah', 'Kh', 'Qh', 'Jh', 'Th']));
+
+    const om = bestHandWithCards(['Ac', 'Kc', 'Qc', 'Jc'], ['Tc', '9c', '8c', '2d', '3d'], 'omaha');
+    expect(om.cat).toBe(8);
+    expect(new Set(om.cards)).toEqual(new Set(['Qc', 'Jc', 'Tc', '9c', '8c']));
+  });
+
+  test('describes preflop Hold\'em, flop+ Hold\'em, and Omaha hands accurately', () => {
+    expect(describeHand(['As', 'Ah'], [], 'holdem')).toBe('Pair of Aces');
+    expect(describeHand(['Kd', '9c'], [], 'holdem')).toBe('King high');
+    expect(describeHand(['6c', '6d'], [], 'holdem')).toBe('Pair of 6s');
+    expect(describeHand(['As', 'Ah', 'Kd', '9c'], [], 'omaha')).toBeNull();
+    expect(describeHand(['Ah', 'Kh'], ['Qh', 'Jh', 'Th'], 'holdem')).toBe('Royal Flush');
+    expect(describeHand(['As', 'Kd'], ['Ac', 'Ks', '2h'], 'holdem')).toBe('Two Pair · A & K');
+    expect(describeHand(['As', 'Ad'], ['Ah', 'Kh', 'Kd', '2c', '3d'], 'holdem')).toBe('Full House · A/K');
+    expect(describeHand(['2d', '3s', '4c', '5c'], ['Ah', 'Kh', 'Qh', 'Jh', 'Th'], 'omaha')).not.toBe('Royal Flush');
   });
 });

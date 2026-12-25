@@ -155,16 +155,26 @@ function renderGameArea(s) {
   else if (!s.started || s.stage === 'idle') stageTxt = 'Waiting to start';
   setText('stageLabel', stageTxt.toUpperCase());
 
+  // Showdown winning 5 cards set (empty unless contested showdown)
+  const winSet = new Set(
+    s.stage === 'showdown' && s.showdownResult?.winners
+      ? s.showdownResult.winners.flatMap((w) => w.winningCards || [])
+      : []
+  );
+
   // community
   const comm = document.getElementById('community');
   if (comm) {
     comm.innerHTML = '';
     for (let i = 0; i < 5; i++) {
-      comm.appendChild(renderCard(s.community[i] || null, false));
+      const card = s.community[i] || null;
+      const el = renderCard(card, false);
+      if (winSet.size && card) el.classList.add(winSet.has(card) ? 'win-card' : 'dim-card');
+      comm.appendChild(el);
     }
   }
 
-  renderSeats(s);
+  renderSeats(s, winSet);
   displayTurn(s, me);
   setText('handLabel', s.handNumber && s.stage !== 'idle' ? 'Hand ' + s.handNumber : '');
 
@@ -175,9 +185,14 @@ function renderGameArea(s) {
     const hole = me.hole || [];
     myHole.classList.toggle('four-cards', hole.length > 2);
     if (hole.length) {
-      hole.forEach((c) => myHole.appendChild(renderCard(c, false)));
+      hole.forEach((c) => {
+        const el = renderCard(c, false);
+        if (winSet.size && c !== '??') el.classList.add(winSet.has(c) ? 'win-card' : 'dim-card');
+        myHole.appendChild(el);
+      });
     }
   }
+  setText('myHandName', s.myHandName || '');
   setText('myStack', me ? `Stack: ${formatStack(me.stack)}` : '');
   const sit = document.getElementById('sitoutBtn');
   sit.disabled = s.paused || s.ended;
@@ -479,7 +494,9 @@ function initHostView() {
     wireActionControls(s, me);
 
     // game control button states
-    document.getElementById('startBtn').disabled = !s.canStart;
+    const startBtn = document.getElementById('startBtn');
+    startBtn.disabled = !s.canStart;
+    startBtn.classList.toggle('hidden', !s.canStart);
     document.getElementById('pauseBtn').disabled = s.ended;
     document.getElementById('pauseBtn').textContent = s.paused ? 'Resume' : 'Pause';
 
@@ -492,9 +509,12 @@ function initHostView() {
 
   // host controls
   document.getElementById('startBtn').onclick = () => socket.emit('admin:start', {});
-  document.getElementById('pauseBtn').onclick = () =>
+  document.getElementById('pauseBtn').onclick = () => {
+    document.getElementById('tableMenu')?.close?.();
     socket.emit('admin:pause', { paused: !(state && state.paused) });
+  };
   document.getElementById('endBtn').onclick = () => {
+    document.getElementById('tableMenu')?.close?.();
     if (!state || state.ended) return;
     if (state.ending) return socket.emit('admin:end', { cancel: true });
     const handNumber = state.handNumber;
@@ -502,14 +522,20 @@ function initHostView() {
       state.inHand ? 'Finish after payout' : 'End game', () => socket.emit('admin:end', { handNumber }));
   };
 
-  document.getElementById('adminToggle').onclick = () => {
+  const toggleAdmin = (forceShow) => {
     const a = document.getElementById('adminView');
     const g = document.getElementById('gameView');
-    const showAdmin = a.classList.contains('hidden');
+    const showAdmin = typeof forceShow === 'boolean' ? forceShow : a.classList.contains('hidden');
     a.classList.toggle('hidden', !showAdmin);
     g.classList.toggle('hidden', showAdmin);
-    document.getElementById('adminToggle').textContent = showAdmin ? 'Back to Game' : 'Admin Panel';
+    document.getElementById('adminToggle').textContent = showAdmin ? 'Game' : 'Admin';
+    if (showAdmin) a.scrollIntoView?.({ block: 'start' });
   };
+  document.getElementById('adminToggle').onclick = () => toggleAdmin();
+  const backTop = document.getElementById('adminBackTop');
+  if (backTop) backTop.onclick = () => toggleAdmin(false);
+  const backBottom = document.getElementById('adminBackBottom');
+  if (backBottom) backBottom.onclick = () => toggleAdmin(false);
 
   document.getElementById('saveSettings').onclick = () => {
     socket.emit('admin:settings', {

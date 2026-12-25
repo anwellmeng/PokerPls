@@ -267,3 +267,26 @@ test('matched side bets remain in play if both covering seats withdraw', () => {
   expect(h.state.pots).toEqual([{ amount: 290, eligible: [h.me.id, a.me.id] }]);
   expect(total(h.state.ledger, 'netChips')).toBe(0);
 });
+
+test('includePinInInvite exposes invitePin only to host when opted in, and state includes myHandName & winningCards', () => {
+  const [h, g] = room.seats(2, { includePinInInvite: true });
+  expect(h.state.invitePin).toBe('1234');
+  expect(g.state.invitePin).toBeUndefined();
+  h.send('admin:start');
+  expect(typeof h.state.myHandName).toBe('string');
+  expect(h.state.myHandName.length).toBeGreaterThan(0);
+  h.action('call');
+  g.action('check');
+  for (let i = 0; i < 6 && h.state.inHand; i++) {
+    const actor = h.state.currentTurn === h.me.id ? h : g;
+    actor.action('check');
+  }
+  expect(h.state.stage).toBe('showdown');
+  expect(h.state.showdownResult.winners.length).toBeGreaterThan(0);
+  expect(h.state.showdownResult.winners[0].winningCards).toHaveLength(5);
+});
+
+test('invitePin defaults to null when includePinInInvite is not enabled', () => {
+  const [h] = room.seats(2, { pin: '9999' });
+  expect(h.state.invitePin).toBeNull();
+});

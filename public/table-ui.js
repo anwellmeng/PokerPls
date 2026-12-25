@@ -15,7 +15,7 @@ function formatStack(chips) {
   return n.toLocaleString('en-US');
 }
 
-function renderSeats(s) {
+function renderSeats(s, winSet) {
   const table = document.getElementById('table');
   const hero = s.players.findIndex(p => p.id === s.youId);
   const n = s.players.length;
@@ -64,7 +64,13 @@ function renderSeats(s) {
     if (i && p.inHand && (!p.folded || p.revealed) && p.hole.length) {
       const cards = document.createElement('div');
       cards.className = 'seatcards';
-      for (const card of p.hole) cards.append(renderCard(card, true));
+      for (const card of p.hole) {
+        const el = renderCard(card, true);
+        if (winSet && winSet.size && card !== '??') {
+          el.classList.add(winSet.has(card) ? 'win-card' : 'dim-card');
+        }
+        cards.append(el);
+      }
       seat.append(cards);
     }
     table.append(seat);
@@ -166,7 +172,12 @@ function displayTurn(s, me) {
   const actor = s.players.find(p => p.id === s.currentTurn);
   const mine = !s.paused && s.inHand && s.currentTurn === me.id;
   const tag = mine ? (s.clock?.number ?? s.handNumber + '/' + s.stage) : null;
-  if (tag && tag !== lastTurn) chime();
+  if (tag && tag !== lastTurn) {
+    chime();
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try { navigator.vibrate(40); } catch {}
+    }
+  }
   lastTurn = tag;
   document.body.classList.toggle('my-turn', mine);
   const message = s.paused ? 'Paused' : s.ended ? 'Game over' :
@@ -176,8 +187,40 @@ function displayTurn(s, me) {
   document.title = (mine ? 'Your turn · ' : '') + 'PokerPls · ' + s.roomCode;
 }
 
+function syncDrawer() {
+  const sheet = document.getElementById('drawerSheet');
+  if (!sheet) return;
+  const chatPanel = document.getElementById('chatPanel');
+  const log = document.getElementById('log');
+  const chatOpen = Boolean(chatPanel && !chatPanel.hidden);
+  const logOpen = Boolean(log && !log.classList.contains('hidden'));
+  const open = chatOpen || logOpen;
+  sheet.classList.toggle('hidden', !open);
+  document.body.classList.toggle('drawer-open', open);
+  document.getElementById('tabChatBtn')?.classList.toggle('active', chatOpen);
+  document.getElementById('tabLogBtn')?.classList.toggle('active', logOpen);
+  document.getElementById('chatToggle')?.setAttribute('aria-expanded', String(chatOpen));
+  document.getElementById('logToggle')?.setAttribute('aria-expanded', String(logOpen));
+  document.getElementById('tabChatBtn')?.setAttribute('aria-selected', String(chatOpen));
+  document.getElementById('tabLogBtn')?.setAttribute('aria-selected', String(logOpen));
+  if (chatOpen) {
+    const chatLog = document.getElementById('chatLog');
+    if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+  }
+  if (logOpen && log) log.scrollTop = log.scrollHeight;
+}
+
+function closeDrawer() {
+  const chatPanel = document.getElementById('chatPanel');
+  const log = document.getElementById('log');
+  if (chatPanel) chatPanel.hidden = true;
+  if (log) log.classList.add('hidden');
+  syncDrawer();
+}
+
 function bindTableTools() {
   document.getElementById('sitoutBtn').onclick = () => {
+    document.getElementById('tableMenu')?.close?.();
     if (!state || state.ended || state.paused) return;
     const me = state.players.find(p => p.id === state.youId);
     const send = () => socket.emit('player:sitout', { sitOut: !me.sittingOut });
@@ -189,10 +232,50 @@ function bindTableTools() {
   const toggle = document.getElementById('logToggle');
   toggle.onclick = () => {
     const log = document.getElementById('log');
-    toggle.setAttribute('aria-expanded', String(!log.classList.toggle('hidden')));
-    log.scrollTop = log.scrollHeight;
-    if (!log.classList.contains('hidden')) log.scrollIntoView({ block: 'nearest' });
+    const chatPanel = document.getElementById('chatPanel');
+    const willOpen = log.classList.contains('hidden');
+    if (willOpen && chatPanel) chatPanel.hidden = true;
+    log.classList.toggle('hidden', !willOpen);
+    toggle.setAttribute('aria-expanded', String(willOpen));
+    if (typeof syncDrawer === 'function') syncDrawer();
+    if (willOpen) {
+      log.scrollTop = log.scrollHeight;
+      log.scrollIntoView?.({ block: 'nearest' });
+    }
   };
+  const drawerClose = document.getElementById('drawerClose');
+  if (drawerClose) drawerClose.onclick = closeDrawer;
+  const drawerActBtn = document.getElementById('drawerActBtn');
+  if (drawerActBtn) drawerActBtn.onclick = closeDrawer;
+  const tabChatBtn = document.getElementById('tabChatBtn');
+  if (tabChatBtn) tabChatBtn.onclick = () => {
+    const chatPanel = document.getElementById('chatPanel');
+    if (chatPanel?.hidden) document.getElementById('chatToggle')?.click();
+  };
+  const tabLogBtn = document.getElementById('tabLogBtn');
+  if (tabLogBtn) tabLogBtn.onclick = () => {
+    const log = document.getElementById('log');
+    if (log?.classList.contains('hidden')) toggle.click();
+  };
+  const menuBtn = document.getElementById('menuBtn');
+  const menuDialog = document.getElementById('tableMenu');
+  if (menuBtn && menuDialog) {
+    menuBtn.onclick = () => menuDialog.showModal();
+    menuDialog.onclick = (e) => { if (e.target === menuDialog) menuDialog.close(); };
+  }
+  const menuClose = document.getElementById('menuClose');
+  if (menuClose && menuDialog) menuClose.onclick = () => menuDialog.close();
+  const inviteBtn = document.getElementById('inviteBtn');
+  const shareBox = document.getElementById('shareBox');
+  if (inviteBtn && shareBox) {
+    inviteBtn.onclick = () => {
+      shareBox.open = !shareBox.open;
+      inviteBtn.setAttribute('aria-expanded', String(shareBox.open));
+    };
+    shareBox.addEventListener?.('toggle', () => {
+      inviteBtn.setAttribute('aria-expanded', String(shareBox.open));
+    });
+  }
   const sound = document.getElementById('soundBtn');
   function updateSound() {
     sound.setAttribute('aria-pressed', String(soundEnabled));

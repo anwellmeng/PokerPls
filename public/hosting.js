@@ -63,23 +63,42 @@ function updateInvite(s) {
   if (s.started && !previousStarted) panel.open = false;
   previousStarted = s.started;
   const link = new URL('/index.html', s.inviteOrigin || location.origin);
+  if (s.invitePin) link.searchParams.set('pin', s.invitePin);
   if (link.href === lastInvite) return;
   lastInvite = link.href;
   const local = /^(localhost|127\..*|0\.0\.0\.0|\[::1\])$/.test(link.hostname);
   const qr = document.getElementById('qrcode');
   qr.hidden = local;
   const copy = document.getElementById('copyInvite');
+  const share = document.getElementById('shareInvite');
+  const copyCode = document.getElementById('copyCode');
   copy.disabled = local;
+  if (share) share.hidden = local || typeof navigator.share !== 'function';
+  if (copyCode) copyCode.onclick = () => copyText(s.roomCode, 'Room code copied');
   setText('shareLink', link.href);
-  setText('shareNote', local ? 'This address only works on your computer. Set a public invite address in the Admin Panel.'
-    : 'Share the PIN separately. Use a public HTTPS link for remote friends.');
+  const note = local
+    ? 'This address only works on your computer. Set a public invite address in the Admin Panel.'
+    : s.invitePin
+      ? 'PIN is included in this invite link — anyone with it can join directly.'
+      : 'Share the PIN separately. Use a public HTTPS link for remote friends.';
+  setText('shareNote', note);
   if (local) return;
   const img = document.createElement('img');
   img.width = img.height = 110;
   img.alt = 'Join table QR code';
   img.src = '/invite.svg?url=' + encodeURIComponent(link.href);
   qr.replaceChildren(img);
-  copy.onclick = () => copyText('Join my PokerPls table at ' + link.href + ' — enter your name and the PIN I send separately.', 'Invite copied');
+  const shareMessage = s.invitePin
+    ? 'Join my PokerPls table at ' + link.href
+    : 'Join my PokerPls table at ' + link.href + ' — enter your name and the PIN I send separately.';
+  copy.onclick = () => copyText(shareMessage, 'Invite copied');
+  if (share) {
+    share.onclick = () => navigator.share({
+      title: 'PokerPls · Room ' + s.roomCode,
+      text: shareMessage,
+      url: link.href,
+    }).catch(() => {});
+  }
 }
 
 function settlementText(s) {

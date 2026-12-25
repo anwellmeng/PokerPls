@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#091112" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PokerPls" />
     <title>PokerPls — Player</title>
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -11,23 +14,17 @@
     <div id="toast" class="toast hidden"></div>
 
     <header class="topbar">
-      <div class="wordmark"><span class="brand-mark" aria-hidden="true">♠</span>PokerPls</div>
+      <div class="wordmark"><span class="brand-mark" aria-hidden="true">♠</span><span class="wordmark-text">PokerPls</span></div>
       <div class="topinfo">
         <span id="roomCode" class="chip-pill"></span>
         <span id="seated" class="chip-pill"></span>
         <span id="blinds" class="chip-pill"></span>
         <span id="gameType" class="chip-pill"></span>
       </div>
-      <div class="host-controls">
-        <button id="soundBtn" class="btn tiny sound" aria-pressed="false">Sound off</button>
-        <button id="sitoutBtn" class="btn tiny">Sit Out</button>
+      <div class="header-actions">
+        <button id="menuBtn" type="button" class="btn tiny icon-btn" aria-haspopup="dialog" aria-label="Table menu">⋯</button>
       </div>
     </header>
-    <div id="clockStrip" hidden>
-      <span id="clockActor"></span>
-      <strong id="turnClock" role="timer" aria-label="Decision time"></strong>
-      <span id="clockNote"></span>
-    </div>
     <div class="sr-only" id="clockAlert" role="status"></div>
 
     <main id="game">
@@ -43,12 +40,21 @@
         <section class="table" aria-label="Players" id="table"></section>
       </div>
       <footer class="action-dock">
+        <div class="dock-status">
+          <strong id="turnIndicator" role="status"></strong>
+          <div id="clockStrip" hidden>
+            <span id="clockActor" class="sr-only"></span>
+            <strong id="turnClock" role="timer" aria-label="Decision time"></strong>
+            <span id="clockNote"></span>
+          </div>
+          <button type="button" id="drawerActBtn" class="btn warn tiny drawer-act-btn">Act ▾</button>
+        </div>
         <div class="your-hand">
           <div class="myhole" id="myHole" aria-label="Your cards"></div>
           <div class="my-meta">
+            <span id="myHandName" class="hand-name"></span>
             <span id="myStack"></span>
             <span id="myBank"></span>
-            <strong id="turnIndicator" role="status"></strong>
             <div id="waitMsg" class="wait hidden"></div>
           </div>
         </div>
@@ -81,19 +87,39 @@
         <button class="btn tiny" id="logToggle" aria-controls="log" aria-expanded="false">Action Log</button>
         <button class="btn tiny" id="chatToggle" hidden aria-controls="chatPanel" aria-expanded="false">Chat <span id="chatBadge" hidden></span></button>
         <button id="revealBtn" class="btn tiny hidden">Reveal Cards</button>
-        <button id="rebuyBtn" class="btn tiny">Request Rebuy</button>
+        <button id="rebuyBtn" class="btn tiny">Rebuy</button>
       </div>
-      <section id="chatPanel" aria-label="Table chat" hidden>
-        <button type="button" class="btn tiny" id="chatOlder" hidden>Load older messages</button>
-        <div id="chatLog" role="log" aria-label="Table messages" tabindex="0"></div>
-        <form id="chatForm" autocomplete="off">
-          <input id="chatInput" aria-label="Message the table" placeholder="Message the table" enterkeyhint="send" />
-          <button class="btn primary tiny" id="chatSend" disabled>Send</button>
-        </form>
-        <div id="chatStatus" role="status"></div>
-      </section>
-      <section class="log hidden" id="log"></section>
+      <div id="drawerSheet" class="drawer-sheet hidden" aria-label="Chat and action log">
+        <div class="drawer-bar">
+          <div class="drawer-tabs" role="tablist">
+            <button type="button" class="drawer-tab" id="tabChatBtn" role="tab">Chat</button>
+            <button type="button" class="drawer-tab" id="tabLogBtn" role="tab">Action Log</button>
+          </div>
+          <button type="button" class="btn tiny drawer-close" id="drawerClose" aria-label="Close drawer">✕</button>
+        </div>
+        <section id="chatPanel" aria-label="Table chat" hidden>
+          <button type="button" class="btn tiny" id="chatOlder" hidden>Load older messages</button>
+          <div id="chatLog" role="log" aria-label="Table messages" tabindex="0"></div>
+          <form id="chatForm" autocomplete="off">
+            <input id="chatInput" aria-label="Message the table" placeholder="Message the table" enterkeyhint="send" />
+            <button class="btn primary tiny" id="chatSend" disabled>Send</button>
+          </form>
+          <div id="chatStatus" role="status"></div>
+        </section>
+        <section class="log hidden" id="log"></section>
+      </div>
     </main>
+
+    <dialog id="tableMenu" class="menu-dialog" aria-label="Table menu">
+      <div class="menu-header">
+        <strong>Table Menu</strong>
+        <button type="button" class="btn tiny" id="menuClose" aria-label="Close menu">✕</button>
+      </div>
+      <div class="menu-items">
+        <button id="soundBtn" class="btn sound" aria-pressed="false">Sound off</button>
+        <button id="sitoutBtn" class="btn">Sit Out</button>
+      </div>
+    </dialog>
 
     <dialog id="rebuyDialog">
       <form id="rebuyForm" class="panel">
