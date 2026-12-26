@@ -59,6 +59,48 @@ Next time, run `npm start` from the same folder. Run `npm ci` again after updati
 
 > A GitHub Pages site can share these instructions and the download link. Every group still runs its own Node.js server for live play. Share the table’s invite link with players.
 
+## Optional private customization
+
+Out of the box, PokerPls runs completely stock — no extra controls, pickers, themes, or setup steps appear.
+
+To share custom wording, seat pictures, table backgrounds, quick chat lines, reactions, and sounds with friends seated at a specific game, keep your files in a **private directory outside this repository** (default: `~/.pokerpls/custom/`, or override with `POKERPLS_CUSTOM_DIR`):
+
+```text
+~/.pokerpls/custom/
+  custom.local.json
+  avatars/        (.png, .jpg, .jpeg, .webp, .gif — max 2 MB each)
+  backgrounds/    (.png, .jpg, .jpeg, .webp, .gif — max 2 MB each)
+  taunts/         (.png, .jpg, .jpeg, .webp, .gif — max 2 MB each)
+  sounds/         (.mp3, .wav, .ogg, .m4a — max 3 MB each)
+```
+
+Copy [custom.example.json](custom.example.json) to `~/.pokerpls/custom/custom.local.json` and edit it. Restart the server after editing `custom.local.json`, then reload browser tabs. If `custom.local.json` is invalid, the server stops with a message explaining what to fix (or remove the file to return to stock mode). Missing media files log a local warning and fall back cleanly to initials or text.
+
+### Local approval and privacy boundary
+
+- Every new table starts with customization **OFF**, even when a private pack is loaded. A visitor creating a table cannot unlock your pack.
+- After creating your table and confirming its room code, type `share-custom ROOMCODE` in the **server terminal** to enable sharing for that active game only. Type `unshare-custom` (or `disable-custom`) to revoke it, or `custom-status` to check status.
+- Sharing is automatically revoked on disable, kick, game end, table replacement, and server restart (re-run `share-custom ROOMCODE` after a restart; saved theme and avatar choices restore for the same game).
+- Only seated participants in the approved game receive custom content over Socket.IO. Files in the private directory are never served over HTTP, never written into `gamestate.json`, and never stored in browser `localStorage`.
+- **Avatar choice:** after seating, open **⋯ → Profile picture** to choose, change, or clear your seat picture. No picker appears on the Join or Create pages.
+- **Reactions:** when configured, each player can mute reaction sounds or hide reaction bubbles inside the floating reactions panel independently of turn alerts.
+- **Quick chat** uses ordinary room chat. Any line sent into chat is visible to all seated participants and stays in chat history for the current session.
+- **Trust limit:** seated friends can save anything they receive, and an HTTPS tunnel that terminates TLS can see traffic passing through it. Use a fresh hard-to-guess Room PIN, leave **Include PIN in invite link** unchecked by default, and send the PIN separately.
+
+### Updating PokerPls
+
+Because personal files live outside the repository (and `public/` only serves an explicit list of stock files), you can pull updates or replace this folder without mixing personal content into Git.
+
+### Optional site PIN
+
+By default, `npm start` uses only the per-table **Room PIN**. If you also want a separate whole-site login wall in front of the server, set `SITE_PIN`:
+
+```sh
+SITE_PIN=your-secret-pin npm start
+```
+
+Guests enter the site PIN once per browser (stored for 30 days, or until `SITE_PIN` changes) and are redirected back to the invite URL (preserving `?pin=...` if present). A valid site PIN alone never unlocks personal customization — a seat in a locally approved game is still required. Tell guests both prompts will appear if both PINs are enabled, and never include the site PIN in the invite link. Neutral PWA metadata (`/manifest.json` and app icons) stays accessible so “Add to Home Screen” continues to work. After 20 wrong attempts in a minute, new logins pause for up to a minute.
+
 ## At the table
 
 - **Cards.** In Hold’em, make the best five-card hand from your two cards and the board. In Omaha, use exactly two of your four cards and three from the board. A contested showdown reveals the remaining hands. Winning by folds keeps your cards private.

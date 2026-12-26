@@ -21,12 +21,15 @@ function openTable(options = {}) {
   }
   restart();
   function client(event, data) {
-    const socket = new EventEmitter();
+    // Keep the two directions apart, as a real socket does (prevents table:taunt loops).
+    const inbound = new EventEmitter(), socket = new EventEmitter();
+    const server = { on: (type, fn) => inbound.on(type, fn), emit: (type, payload) => socket.emit(type, payload) };
     const c = {
+      socket,
       messages: [],
       send(type, payload) {
         let reply;
-        socket.emit(type, payload, value => { reply = JSON.parse(JSON.stringify(value)); });
+        inbound.emit(type, payload, value => { reply = JSON.parse(JSON.stringify(value)); });
         return reply;
       },
       action(type, amount) { c.send('game:action', { type, amount, revision: c.state.revision, turnNumber: c.state.clock?.number }); },
@@ -36,8 +39,8 @@ function openTable(options = {}) {
     socket.on('chat:message', m => c.messages.push(m));
     socket.on('game:state', s => { c.state = JSON.parse(JSON.stringify(s)); });
     socket.on('admin:warning', d => { c.warning = d.message; });
-    io.emit('connection', socket);
-    socket.emit('room:' + event, data, res => { c.reply = res; });
+    io.emit('connection', server);
+    inbound.emit('room:' + event, data, res => { c.reply = res; });
     return c;
   }
   function seats(n = 2, opts = {}) {
@@ -52,6 +55,6 @@ function openTable(options = {}) {
     else process.env.POKER_DATA_DIR = before;
     fs.rmSync(folder, { recursive: true, force: true });
   }
-  return { seats, client, close, store, folder, restart };
+  return { seats, client, close, store, folder, restart, get table() { return table; } };
 }
 module.exports = { openTable };

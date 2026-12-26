@@ -47,9 +47,14 @@ async function copyText(text, success) {
     input.rows = 8;
     const close = document.createElement('button');
     close.className = 'btn';
-    close.textContent = 'Done';
+    close.textContent = typeof customLabel === 'function' ? customLabel('done', 'Done') : 'Done';
+    const unregister = typeof registerRestoreNode === 'function'
+      ? registerRestoreNode(close, 'Done') : () => {};
     close.onclick = () => dialog.close();
-    dialog.onclose = () => dialog.remove();
+    dialog.onclose = () => {
+      unregister();
+      dialog.remove();
+    };
     dialog.append('Copy the selected text', input, close);
     document.body.appendChild(dialog);
     dialog.showModal();
@@ -114,7 +119,9 @@ function updateHostControls(s) {
   updateInvite(s);
   const end = document.getElementById('endBtn');
   end.disabled = s.ended;
-  end.textContent = s.ending ? 'Cancel end' : s.inHand ? 'End after this hand' : 'End Game';
+  const lbl = (key, fallback) => typeof customLabel === 'function' ? customLabel(key, fallback) : fallback;
+  end.textContent = s.ending ? lbl('cancelEnd', 'Cancel end')
+    : s.inHand ? lbl('endAfterHand', 'End after this hand') : lbl('endGame', 'End Game');
   const config = document.getElementById('publicUrl');
   const grace = document.getElementById('reconnectTime');
   if (!config.dataset.set) {

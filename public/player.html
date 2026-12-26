@@ -53,6 +53,7 @@
           <button type="button" id="drawerActBtn" class="btn warn tiny drawer-act-btn">Act ▾</button>
         </div>
         <div class="your-hand">
+          <span id="myAvatar" class="avatar my-avatar" hidden aria-hidden="true"></span>
           <div class="myhole" id="myHole" aria-label="Your cards"></div>
           <div class="my-meta">
             <span id="myHandName" class="hand-name"></span>
@@ -91,6 +92,18 @@
         <button class="btn tiny" id="chatToggle" hidden aria-controls="chatPanel" aria-expanded="false">Chat <span id="chatBadge" hidden></span></button>
         <button id="revealBtn" class="btn tiny hidden">Reveal Cards</button>
         <button id="rebuyBtn" class="btn tiny">Rebuy</button>
+        <button type="button" class="btn tiny" id="tauntToggle" hidden aria-controls="tauntPanel" aria-expanded="false">Taunts</button>
+      </div>
+      <div id="tauntPanel" class="taunt-panel" role="region" aria-label="Taunts" hidden>
+        <div class="taunt-header">
+          <strong id="tauntTitle">Taunts</strong>
+          <button type="button" class="btn tiny taunt-close" id="tauntClose" aria-label="Close">✕</button>
+        </div>
+        <div id="tauntButtons" class="taunt-buttons"></div>
+        <div id="tauntPrefs" class="taunt-prefs" hidden>
+          <button type="button" class="btn tiny" id="tauntMuteBtn" aria-pressed="false">Mute reaction sounds</button>
+          <button type="button" class="btn tiny" id="tauntHideBubblesBtn" aria-pressed="false">Hide reaction bubbles</button>
+        </div>
       </div>
       <div id="drawerSheet" class="drawer-sheet hidden" aria-label="Chat and action log">
         <div class="drawer-bar">
@@ -103,6 +116,7 @@
         <section id="chatPanel" aria-label="Table chat" hidden>
           <button type="button" class="btn tiny" id="chatOlder" hidden>Load older messages</button>
           <div id="chatLog" role="log" aria-label="Table messages" tabindex="0"></div>
+          <div id="quickChat" class="quick-chat" hidden></div>
           <form id="chatForm" autocomplete="off">
             <input id="chatInput" aria-label="Message the table" placeholder="Message the table" enterkeyhint="send" />
             <button class="btn primary tiny" id="chatSend" disabled>Send</button>
@@ -121,18 +135,24 @@
       <div class="menu-items">
         <button id="soundBtn" class="btn sound" aria-pressed="false">Sound off</button>
         <button id="sitoutBtn" class="btn">Sit Out</button>
+        <div id="avatarPickerInTable" class="avatar-picker" hidden>
+          <span id="avatarPickerHeading">Profile picture</span>
+          <div id="avatarChoices" class="avatar-choices"></div>
+        </div>
       </div>
     </dialog>
 
     <dialog id="rebuyDialog">
       <form id="rebuyForm" class="panel">
-        <label>Rebuy chips<input id="rebuyAmount" type="number" min="1" max="1000000000" required></label>
-        <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
-        <button class="btn primary">Send request</button>
+        <label><span id="rebuyDialogLabel">Rebuy chips</span><input id="rebuyAmount" type="number" min="1" max="1000000000" required></label>
+        <button type="button" class="btn" id="rebuyCancelBtn" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="btn primary" id="rebuyConfirmBtn">Send request</button>
       </form>
     </dialog>
     <script src="hosting.js"></script>
     <script src="/socket.io/socket.io.js"></script>
+    <script src="custom/config.js"></script>
+    <script src="custom.js"></script>
     <script src="table-ui.js"></script>
     <script src="chat.js"></script>
     <script src="client.js"></script>

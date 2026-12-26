@@ -9,6 +9,35 @@ function bindChat(socket) {
   let session, first, last, unread = 0, generation = 0;
   let connected = false, sending = false, authorized = false, loading = false;
   let newest = 0;
+  const quick = byId('quickChat');
+  let quickButtons = [];
+  function setBlocked(blocked) {
+    send.disabled = blocked;
+    for (const button of quickButtons) button.disabled = blocked;
+  }
+  function setQuickChat(lines, heading) {
+    quickButtons = [];
+    if (!quick) return;
+    quick.replaceChildren();
+    const list = Array.isArray(lines) ? lines.filter(Boolean) : [];
+    if (!list.length) {
+      quick.hidden = true;
+      return;
+    }
+    const title = document.createElement('span');
+    title.textContent = heading || 'Quick chat';
+    quickButtons = list.map(text => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn tiny';
+      button.textContent = text;
+      button.disabled = sending || !connected;
+      button.onclick = () => deliver(text);
+      return button;
+    });
+    quick.append(title, ...quickButtons);
+    quick.hidden = false;
+  }
   const atEnd = () => list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
   function setUnread(n) {
     unread = n;
@@ -80,7 +109,7 @@ function bindChat(socket) {
       }
       older.hidden = !(first > 1);
       connected = true;
-      send.disabled = sending;
+      setBlocked(sending);
     });
   }
 
@@ -95,7 +124,7 @@ function bindChat(socket) {
     generation++;
     connected = sending = loading = false;
     older.disabled = false;
-    send.disabled = true;
+    setBlocked(true);
     status.textContent = 'Offline. Messages won’t send until you reconnect.';
   });
   toggle.onclick = () => {
@@ -115,29 +144,33 @@ function bindChat(socket) {
   };
   list.onscroll = () => { if (!panel.hidden && atEnd()) setUnread(0); };
   older.onclick = () => history(true);
-  byId('chatForm').onsubmit = event => {
-    event.preventDefault();
+  // Quick lines share the typed message path but leave the draft alone.
+  function deliver(text, typed = false) {
     if (sending || !connected || !socket.connected) return;
-    const text = input.value;
     const version = generation;
-    sending = send.disabled = true;
+    sending = true;
+    setBlocked(true);
     status.textContent = '';
     socket.volatile.timeout(8000).emit('chat:send', {text}, (err, result) => {
       if (version !== generation) return;
       sending = false;
-      send.disabled = !connected;
+      setBlocked(!connected);
       if (err) status.textContent = 'Delivery unconfirmed. Check chat before resending.';
       else if (result.error) status.textContent = result.error;
-      else if (input.value === text) input.value = '';
+      else if (typed && input.value === text) input.value = '';
     });
+  }
+  byId('chatForm').onsubmit = event => {
+    event.preventDefault();
+    deliver(input.value, true);
   };
-  return { clear, update(s) {
+  return { clear, setQuickChat, update(s) {
     if (s.ended || s.players.find(p => p.id === s.youId)?.leaving) return clear();
     if (authorized && connected) return;
     authorized = true;
     toggle.hidden = false;
     status.textContent = '';
-    send.disabled = true;
+    setBlocked(true);
     history();
   }};
 }
