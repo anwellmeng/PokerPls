@@ -6,6 +6,10 @@ Play **no-limit Texas Hold’em** or **four-card no-limit Omaha**. PokerPls deal
 
 [Join a game](#join-a-game) · [Host a game](#host-a-game) · [Invite friends](#invite-friends) · [Troubleshooting](#troubleshooting)
 
+<p align="center">
+  <img src="docs/images/table-view.png" alt="PokerPls live table view showing a four-player Texas Hold’em flop with pot, hole cards, and action buttons" width="760" />
+</p>
+
 ## Join a game
 
 1. Open the link your friend sent or scan their QR code.
@@ -13,6 +17,8 @@ Play **no-limit Texas Hold’em** or **four-card no-limit Omaha**. PokerPls deal
 3. Look for your seat at the bottom of the table. If a hand is underway, you’ll play on the next deal.
 
 Keep the link handy. If you lose your connection, reopen it in the same browser on the same device and choose **Rejoin my seat**. The four-character room label helps identify the table. You still need the host’s link to reach it.
+
+<img src="docs/images/join-game.png" alt="PokerPls Join Game screen with name and Room PIN fields" width="300" />
 
 ## Host a game
 
@@ -45,6 +51,8 @@ The first command installs dependencies. The second starts the server. Leave tha
 
 Next time, run `npm start` from the same folder. Run `npm ci` again after updating the dependencies.
 
+<img src="docs/images/create-game.png" alt="PokerPls Create Game screen with game type, blinds, starting stack, and Room PIN fields" width="300" />
+
 ## Invite friends
 
 **Playing from different homes?** A tunnel gives your friends an HTTPS link that forwards their browsers to the game running on your computer. The address `localhost` only works on your own device.
@@ -59,55 +67,15 @@ Next time, run `npm start` from the same folder. Run `npm ci` again after updati
 
 > A GitHub Pages site can share these instructions and the download link. Every group still runs its own Node.js server for live play. Share the table’s invite link with players.
 
-## Optional private customization
-
-Out of the box, PokerPls runs completely stock — no extra controls, pickers, themes, or setup steps appear.
-
-To share custom wording, seat pictures, table backgrounds, quick chat lines, reactions, and sounds with friends seated at a specific game, keep your files in a **private directory outside this repository** (default: `~/.pokerpls/custom/`, or override with `POKERPLS_CUSTOM_DIR`):
-
-```text
-~/.pokerpls/custom/
-  custom.local.json
-  avatars/        (.png, .jpg, .jpeg, .webp, .gif — max 2 MB each)
-  backgrounds/    (.png, .jpg, .jpeg, .webp, .gif — max 2 MB each)
-  taunts/         (.png, .jpg, .jpeg, .webp, .gif — max 2 MB each)
-  sounds/         (.mp3, .wav, .ogg, .m4a — max 3 MB each)
-```
-
-Copy [custom.example.json](custom.example.json) to `~/.pokerpls/custom/custom.local.json` and edit it. Restart the server after editing `custom.local.json`, then reload browser tabs. If `custom.local.json` is invalid, the server stops with a message explaining what to fix (or remove the file to return to stock mode). Missing media files log a local warning and fall back cleanly to initials or text.
-
-### Local approval and privacy boundary
-
-- Every new table starts with customization **OFF**, even when a private pack is loaded. A visitor creating a table cannot unlock your pack.
-- After creating your table and confirming its room code, type `share-custom ROOMCODE` in the **server terminal** to enable sharing for that active game only. Type `unshare-custom` (or `disable-custom`) to revoke it, or `custom-status` to check status.
-- Sharing is automatically revoked on disable, kick, game end, table replacement, and server restart (re-run `share-custom ROOMCODE` after a restart; saved theme and avatar choices restore for the same game).
-- Only seated participants in the approved game receive custom content over Socket.IO. Files in the private directory are never served over HTTP, never written into `gamestate.json`, and never stored in browser `localStorage`.
-- **Avatar choice:** after seating, open **⋯ → Profile picture** to choose, change, or clear your seat picture. No picker appears on the Join or Create pages.
-- **Reactions:** when configured, each player can mute reaction sounds or hide reaction bubbles inside the floating reactions panel independently of turn alerts.
-- **Quick chat** uses ordinary room chat. Any line sent into chat is visible to all seated participants and stays in chat history for the current session.
-- **Trust limit:** seated friends can save anything they receive, and an HTTPS tunnel that terminates TLS can see traffic passing through it. Use a fresh hard-to-guess Room PIN, leave **Include PIN in invite link** unchecked by default, and send the PIN separately.
-
-### Updating PokerPls
-
-Because personal files live outside the repository (and `public/` only serves an explicit list of stock files), you can pull updates or replace this folder without mixing personal content into Git.
-
-### Optional site PIN
-
-By default, `npm start` uses only the per-table **Room PIN**. If you also want a separate whole-site login wall in front of the server, set `SITE_PIN`:
-
-```sh
-SITE_PIN=your-secret-pin npm start
-```
-
-Guests enter the site PIN once per browser (stored for 30 days, or until `SITE_PIN` changes) and are redirected back to the invite URL (preserving `?pin=...` if present). A valid site PIN alone never unlocks personal customization — a seat in a locally approved game is still required. Tell guests both prompts will appear if both PINs are enabled, and never include the site PIN in the invite link. Neutral PWA metadata (`/manifest.json` and app icons) stays accessible so “Add to Home Screen” continues to work. After 20 wrong attempts in a minute, new logins pause for up to a minute.
+<img src="docs/images/invite-friends.png" alt="PokerPls expanded Invite friends panel showing the QR code, invite link, and copy buttons" width="720" />
 
 ## At the table
 
 - **Cards.** In Hold’em, make the best five-card hand from your two cards and the board. In Omaha, use exactly two of your four cards and three from the board. A contested showdown reveals the remaining hands. Winning by folds keeps your cards private.
-- **Betting.** Choose **Raise** to set the total for this betting round. **Min**, **½ pot**, **Pot**, and **All-In** fill in the amount. Confirm with **Raise to**. Pot sizing includes the cost of calling first. At a three-player table with 5/10 blinds, the first player’s pot-sized raise is to 35.
-- **Time.** Each decision gets 30 seconds. Each seat also has a single 60-second bank for the game. Take 47 seconds on your first decision and you have 43 seconds in reserve. If time runs out, the server checks when possible and otherwise folds. Turn on **Sound** for alerts.
+- **Betting.** Choose **Raise** to set the total for this betting round. **Min**, **½ pot**, **Pot**, and **All-In** fill in the amount. Confirm with **Raise to**. Pot sizing includes the cost of calling first.
+- **Time.** Each decision gets 30 seconds, plus a single 60-second bank for the game. If time runs out, the server checks when possible and otherwise folds. Turn on **Sound** for alerts.
 - **Breaks.** **Sit Out** folds a live hand unless you’re already all-in. Choose **Return** to play again and post a big blind on your next deal. Rebuys, breaks, and reconnects preserve your time bank.
-- **Chat.** Everyone seated can read the conversation, including late arrivals. The latest 50 messages load first. Choose **Load older messages** to read earlier ones. Messages are limited to 500 characters and five sends per seat every five seconds. Chat clears when the game ends or the server restarts.
+- **Chat.** Everyone seated can read the conversation, including late arrivals, with **Load older messages** for earlier history. Chat clears when the game ends or the server restarts.
 
 ## Running game night
 
@@ -122,6 +90,8 @@ Hands normally start 10 seconds after payout. **Pause** stops betting, freezes t
 | Hand over the controls | Select **Make host** for a connected player. The original computer still runs the server and tunnel. |
 
 To finish, choose **End after this hand** or **End Game** between hands. Use **Copy settlement** before leaving. Chip totals are authoritative and dollar amounts are rounded. Stop the tunnel and server with **Ctrl+C** in their respective terminals.
+
+<img src="docs/images/admin-panel.png" alt="PokerPls Admin Panel showing table settings, blinds, player controls, time bank buttons, and the chip ledger" width="400" />
 
 ## Troubleshooting
 
@@ -139,7 +109,7 @@ Host games with people you trust. Anyone who can reach the server can open the l
 
 **Keep `data/` private.** This folder can contain the room PIN, reconnect tokens, deck, encryption key, game snapshot, hand history, and settlement records. Git ignores it by default. Never include it in a public download or bug report. Hidden hole cards are encrypted in snapshots by default, and hand history includes only revealed cards. The host controls the computer that holds the key.
 
-A normal shutdown saves the remaining turn time. After a crash, elapsed time counts against the active clocks until the first deadline. An expired turn waits for **Resume**. The host can restore depleted bank time before resuming.
+For optional custom wording, avatars, themes, quick chat, reactions, and sounds stored outside this repository, see [docs/CUSTOMIZATION.md](docs/CUSTOMIZATION.md).
 
 <details>
 <summary><strong>Configuration and development</strong></summary>
@@ -151,6 +121,24 @@ Set environment variables before starting the server.
 | `PORT` | Server port, default `3000`. Match this in your tunnel command. |
 | `PUBLIC_URL` | Default invite address, such as the HTTPS origin supplied by your tunnel. |
 | `POKER_DATA_DIR` | Alternative location for game files. Use a separate directory for test games. |
+| `SITE_PIN` | Optional whole-site login wall in front of the server, separate from the per-table **Room PIN**. |
+| `POKERPLS_CUSTOM_DIR` | Override the private customization folder (default: `~/.pokerpls/custom/`). See [docs/CUSTOMIZATION.md](docs/CUSTOMIZATION.md). |
+
+#### Optional site PIN
+
+By default, `npm start` uses only the per-table **Room PIN**. To require a whole-site login first:
+
+```sh
+SITE_PIN=your-secret-pin npm start
+```
+
+Guests enter the site PIN once per browser (stored for 30 days, or until `SITE_PIN` changes) and are redirected back to the invite URL (preserving `?pin=...` if present). A valid site PIN alone never unlocks personal customization — a seat in a locally approved game is still required. Tell guests both prompts will appear if both PINs are enabled, and never include the site PIN in the invite link. Neutral PWA metadata (`/manifest.json` and app icons) stays accessible so “Add to Home Screen” continues to work. After 20 wrong attempts in a minute, new logins pause for up to a minute.
+
+#### Crash recovery and clocks
+
+A normal shutdown saves the remaining turn time. After a crash, elapsed time counts against the active clocks until the first deadline. An expired turn waits for **Resume**. The host can restore depleted bank time before resuming.
+
+#### Tests and code layout
 
 Run the standard tests or generate a coverage report.
 
