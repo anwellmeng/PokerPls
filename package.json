@@ -2,6 +2,7 @@
   "name": "pokerpls",
   "version": "1.0.0",
   "description": "Self-hosted Texas Hold’em and Omaha for 2–10 friends playing in a browser",
+  "license": "MIT",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
