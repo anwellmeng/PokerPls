@@ -671,3 +671,78 @@ a { color:var(--accent); }
   .drawer-tab { min-height:38px; padding:4px 12px; }
   .drawer-close { min-width:40px; min-height:38px; }
 }
+
+/* ---------- Optional Private Customization (scoped so stock matches committed layout) ---------- */
+body.custom-enabled .actions .btn,
+body.custom-enabled .presets .btn,
+body.custom-enabled .raise-row .btn,
+body.custom-enabled .pre-actions .btn { min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.15; }
+body.custom-enabled .raise-row .btn.raise { max-width:45%; }
+body.custom-enabled #turnIndicator { white-space:normal; overflow-wrap:anywhere; line-height:1.2; }
+.avatar img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+/* Hero avatar in .your-hand appears only on narrow screens where .seat.mine .seat-label is hidden. */
+.my-avatar { display:none; flex:none; width:40px; height:40px; }
+.avatar-picker { display:flex; flex-direction:column; gap:6px; margin:4px 0; padding:8px; border:1px solid var(--border); border-radius:10px; color:var(--muted); font-size:13px; font-weight:550; }
+.avatar-choices { display:flex; flex-wrap:wrap; gap:6px; }
+.avatar-choice { width:46px; height:46px; padding:2px; border-radius:50%; border:2px solid var(--border); background:var(--panel2); overflow:hidden; font-size:11px; color:var(--text); }
+.avatar-choice.avatar-none { width:auto; min-width:46px; padding:0 10px; border-radius:23px; font-size:12px; }
+.avatar-choice[aria-pressed=true] { border-color:var(--mint); box-shadow:0 0 0 2px var(--mint); }
+.avatar-choice img { display:block; width:100%; height:100%; border-radius:50%; object-fit:cover; }
+
+/* Separate floating reactions popover so opening it never crushes the 100dvh mobile board. */
+.taunt-panel {
+  position:fixed;
+  left:50%;
+  bottom:72px;
+  transform:translateX(-50%);
+  z-index:30;
+  width:min(420px,calc(100vw - 16px));
+  max-height:min(48dvh,300px);
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:10px 12px;
+  background:var(--panel);
+  border:1px solid #3c5454;
+  border-radius:14px;
+  box-shadow:0 12px 32px #000b;
+}
+.taunt-header { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; color:var(--accent); }
+.taunt-close { min-width:34px; min-height:32px; padding:0; }
+.taunt-buttons { display:flex; flex-wrap:wrap; gap:6px; overflow:auto; }
+.taunt-prefs { display:flex; flex-wrap:wrap; gap:6px; padding-top:6px; border-top:1px solid var(--border); }
+.taunt-prefs .btn { flex:1; font-size:12px; min-height:32px; }
+.taunt-prefs .btn[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+.taunt-buttons .btn,.quick-chat .btn { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.quick-chat { display:flex; flex-wrap:wrap; align-items:center; gap:5px; max-height:76px; overflow:auto; margin-top:6px; padding:2px; color:var(--muted); font-size:12px; }
+.taunt-bubble {
+  position:absolute;
+  z-index:6;
+  pointer-events:none;
+  width:max-content;
+  max-width:min(160px,44%);
+  max-height:45%;
+  overflow:hidden;
+  padding:6px 10px;
+  border-radius:14px;
+  background:ivory;
+  color:#20282c;
+  box-shadow:0 5px 14px #0008;
+  text-align:center;
+  font-size:13px;
+  font-weight:650;
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+.taunt-bubble img { display:block; max-width:64px; max-height:64px; margin:0 auto; }
+@media (max-width:660px) {
+  .taunt-bubble { max-width:34%; padding:4px 7px; border-radius:10px; font-size:11px; }
+  .taunt-bubble img { max-width:40px; max-height:40px; }
+  body.custom-enabled .my-avatar.has-image { display:grid; }
+  body.custom-enabled .table-tools .btn.tiny { max-width:none; padding:0 9px; font-size:12.5px; }
+  .quick-chat { max-height:62px; }
+}
+@media (max-width:780px) {
+  /* Opponent initials stay hidden on narrow screens; chosen pictures sit on the seat corner. */
+  body.custom-enabled .seat:not(.mine) .avatar.has-image { display:grid; position:absolute; left:0; top:0; width:26px; height:26px; transform:translate(-25%,-65%); }
+}

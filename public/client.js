@@ -36,6 +36,12 @@ function cancelPreActionTimer() {
   }
 }
 
+// custom.js is optional: keep the built-in wording without it.
+const buttonText = (key, fallback, vars) => {
+  if (typeof formatCustom === 'function') return formatCustom(key, fallback, vars);
+  return typeof customLabel === 'function' ? customLabel(key, fallback) : fallback;
+};
+
 /* ---------- Card rendering ---------- */
 function renderCard(card, small) {
   const el = document.createElement('div');
@@ -81,6 +87,7 @@ function showWarning(msg) {
 function connectAndReconnect(onState) {
   socket = io();
   const chat = bindChat(socket);
+  if (typeof bindTaunts === 'function') bindTaunts(socket, chat);
   const sess = getSession();
 
   socket.on('connect', () => {
@@ -99,6 +106,7 @@ function connectAndReconnect(onState) {
 
   socket.on('game:state', (s) => {
     if (s.noGame) {
+      if (typeof clearCustom === 'function') clearCustom({ skipRender: true });
       chat.clear();
       clearSession();
       location.href = 'index.html';
@@ -114,8 +122,10 @@ function connectAndReconnect(onState) {
     state = s;
     chat.update(s);
     if (s.ended) clearSession();
+    if (typeof prepareCustomForState === 'function') prepareCustomForState(s);
     onState(s);
     renderClock(s);
+    if (typeof updateCustom === 'function') updateCustom(s);
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -150,10 +160,10 @@ function renderGameArea(s) {
   // pot + stage
   setText('potDisplay', `Pot: ${s.totalPot}`);
   let stageTxt = s.stage;
-  if (s.paused) stageTxt = 'PAUSED';
-  else if (s.ended) stageTxt = 'GAME OVER';
-  else if (!s.started || s.stage === 'idle') stageTxt = 'Waiting to start';
-  setText('stageLabel', stageTxt.toUpperCase());
+  if (s.paused) stageTxt = buttonText('stagePaused', 'PAUSED');
+  else if (s.ended) stageTxt = buttonText('stageEnded', 'GAME OVER');
+  else if (!s.started || s.stage === 'idle') stageTxt = buttonText('stageIdle', 'WAITING TO START');
+  setText('stageLabel', String(stageTxt).toUpperCase());
 
   // Showdown winning 5 cards set (empty unless contested showdown)
   const winSet = new Set(
@@ -192,11 +202,14 @@ function renderGameArea(s) {
       });
     }
   }
-  setText('myHandName', s.myHandName || '');
+  if (typeof renderMyAvatar === 'function') renderMyAvatar(me);
+  const handLabel = typeof customHandName === 'function'
+    ? customHandName(s.myHandInfo, s.myHandName) : (s.myHandName || '');
+  setText('myHandName', handLabel);
   setText('myStack', me ? `Stack: ${formatStack(me.stack)}` : '');
   const sit = document.getElementById('sitoutBtn');
   sit.disabled = s.paused || s.ended;
-  sit.textContent = me.sittingOut ? 'Return' : 'Sit Out';
+  sit.textContent = me.sittingOut ? buttonText('sitBack', 'Return') : buttonText('sitOut', 'Sit Out');
 
   // showdown box + countdown
   renderShowdown(s);
@@ -219,9 +232,10 @@ function renderShowdown(s) {
     const winners = r.winners
       .map((w) => `${escapeHtml(w.name)} — ${w.amount} (${escapeHtml(w.handName)})`)
       .join('<br>');
-    box.innerHTML = `<div class="winner">Hand #${r.handNumber} Winner${
-      r.winners.length > 1 ? 's' : ''
-    }</div><div>${winners}</div><div class="countdown" id="cd"></div>`;
+    const header = r.winners.length > 1
+      ? buttonText('showdownWinners', 'Hand #{hand} Winners', { hand: r.handNumber })
+      : buttonText('showdownWinner', 'Hand #{hand} Winner', { hand: r.handNumber });
+    box.innerHTML = `<div class="winner">${escapeHtml(header)}</div><div>${winners}</div><div class="countdown" id="cd"></div>`;
     box.classList.remove('hidden');
     startCountdown(s.paused || s.ended ? null : s.countdownEndsAt);
   } else {
@@ -237,7 +251,7 @@ function startCountdown(endsAt) {
     const cd = document.getElementById('cd');
     if (!cd) return clearInterval(countdownTimer);
     const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-    cd.textContent = `Next hand in ${left}s…`;
+    cd.textContent = buttonText('nextHandIn', `Next hand in ${left}s…`, { seconds: left });
     if (left <= 0) clearInterval(countdownTimer);
   };
   update();
@@ -321,10 +335,10 @@ function wireActionControls(s, me) {
     const toCall = s.currentBet - me.bet;
     const ccBtn = document.getElementById('checkCallBtn');
     if (toCall > 0) {
-      ccBtn.textContent = `Call ${formatStack(Math.min(toCall, me.stack))}`;
+      ccBtn.textContent = `${buttonText('call', 'Call')} ${formatStack(Math.min(toCall, me.stack))}`;
       ccBtn.dataset.act = 'call';
     } else {
-      ccBtn.textContent = 'Check';
+      ccBtn.textContent = buttonText('check', 'Check');
       ccBtn.dataset.act = 'check';
     }
 
@@ -359,15 +373,17 @@ function wireActionControls(s, me) {
     showRaisePanel(false);
     renderPreActions(s, me);
     if (s.paused || (s.inHand && me && !me.inHand)) {
-      waitMsg.textContent = s.paused ? 'Game paused.' : 'Waiting for next hand.';
+      waitMsg.textContent = s.paused
+        ? buttonText('pausedWait', 'Game paused.')
+        : buttonText('waitingNextHand', 'Waiting for next hand.');
       waitMsg.classList.remove('hidden');
     } else if (s.inHand && me && !me.folded && !me.allIn) {
       waitMsg.classList.add('hidden');
     } else if (s.inHand && me && me.allIn) {
-      waitMsg.textContent = 'You are all-in.';
+      waitMsg.textContent = buttonText('allInStatus', 'You are all-in.');
       waitMsg.classList.remove('hidden');
     } else if (s.inHand && me && me.folded) {
-      waitMsg.textContent = 'You folded this hand.';
+      waitMsg.textContent = buttonText('foldedStatus', 'You folded this hand.');
       waitMsg.classList.remove('hidden');
     } else {
       waitMsg.classList.add('hidden');
@@ -403,7 +419,11 @@ function bindActionButtonsOnce() {
     cancelPreActionTimer();
     const me = state?.players?.find((p) => p.id === state.youId);
     if (state && me && state.currentBet === me.bet) {
-      return confirmAction('You can check for free. Fold anyway?', 'Fold', () => act('fold'));
+      return confirmAction(
+        buttonText('freeCheckFoldMsg', 'You can check for free. Fold anyway?'),
+        buttonText('freeCheckFoldConfirm', 'Fold'),
+        () => act('fold')
+      );
     }
     act('fold');
   };
@@ -464,7 +484,10 @@ function initPlayerView() {
       setText('waitMsg', 'Game over · Return to lobby');
       const wait = document.getElementById('waitMsg');
       wait.classList.remove('hidden');
-      wait.replaceChildren(Object.assign(document.createElement('a'), { href: 'index.html', textContent: 'Return to lobby' }));
+      wait.replaceChildren(Object.assign(document.createElement('a'), {
+        href: 'index.html',
+        textContent: buttonText('returnToLobby', 'Return to lobby'),
+      }));
     }
   });
 
@@ -498,7 +521,8 @@ function initHostView() {
     startBtn.disabled = !s.canStart;
     startBtn.classList.toggle('hidden', !s.canStart);
     document.getElementById('pauseBtn').disabled = s.ended;
-    document.getElementById('pauseBtn').textContent = s.paused ? 'Resume' : 'Pause';
+    document.getElementById('pauseBtn').textContent = s.paused
+      ? buttonText('resume', 'Resume') : buttonText('pause', 'Pause');
 
     updateHostControls(s);
     renderAdmin(s);
@@ -518,8 +542,15 @@ function initHostView() {
     if (!state || state.ended) return;
     if (state.ending) return socket.emit('admin:end', { cancel: true });
     const handNumber = state.handNumber;
-    confirmAction(state.inHand ? 'Finish this hand, pay out the pot and close the table?' : 'End the game for everyone?',
-      state.inHand ? 'Finish after payout' : 'End game', () => socket.emit('admin:end', { handNumber }));
+    confirmAction(
+      state.inHand
+        ? buttonText('endGameHandMsg', 'Finish this hand, pay out the pot and close the table?')
+        : buttonText('endGameNowMsg', 'End the game for everyone?'),
+      state.inHand
+        ? buttonText('endGameHandConfirm', 'Finish after payout')
+        : buttonText('endGameNowConfirm', 'End game'),
+      () => socket.emit('admin:end', { handNumber })
+    );
   };
 
   const toggleAdmin = (forceShow) => {
@@ -528,8 +559,10 @@ function initHostView() {
     const showAdmin = typeof forceShow === 'boolean' ? forceShow : a.classList.contains('hidden');
     a.classList.toggle('hidden', !showAdmin);
     g.classList.toggle('hidden', showAdmin);
-    document.getElementById('adminToggle').textContent = showAdmin ? 'Game' : 'Admin';
+    document.getElementById('adminToggle').textContent = showAdmin
+      ? buttonText('game', 'Game') : buttonText('admin', 'Admin');
     if (showAdmin) a.scrollIntoView?.({ block: 'start' });
+    else if (typeof placeBubbles === 'function') placeBubbles();
   };
   document.getElementById('adminToggle').onclick = () => toggleAdmin();
   const backTop = document.getElementById('adminBackTop');
@@ -559,6 +592,8 @@ function renderAdmin(s) {
   const aBB = document.getElementById('aBB');
   if (aSB && document.activeElement !== aSB && !aSB.value) aSB.value = s.smallBlind;
   if (aBB && document.activeElement !== aBB && !aBB.value) aBB.value = s.bigBlind;
+
+  if (typeof renderThemePicker === 'function') renderThemePicker(s);
 
   // rebuy queue
   const rq = document.getElementById('rebuyQueue');
@@ -617,8 +652,11 @@ function renderAdmin(s) {
     apply.textContent = 'Apply Overrule';
     apply.onclick = () => {
       if (selections.some(sel => !sel.size)) return showWarning('Select a winner for each pot.');
-      confirmAction('Redistribute the pot for hand #' + prev.handNumber + '?', 'Apply correction', () =>
-        socket.emit('admin:overrule', { handNumber: prev.handNumber, potWinners: selections.map(sel => [...sel]) }));
+      confirmAction(
+        buttonText('overruleMsg', 'Redistribute the pot for hand #' + prev.handNumber + '?', { hand: prev.handNumber }),
+        buttonText('overruleConfirm', 'Apply correction'),
+        () => socket.emit('admin:overrule', { handNumber: prev.handNumber, potWinners: selections.map(sel => [...sel]) })
+      );
     };
     ob.appendChild(pick);
     ob.appendChild(apply);
@@ -652,7 +690,8 @@ function renderAdmin(s) {
 
     const sitBtn = document.createElement('button');
     sitBtn.className = 'btn tiny';
-    sitBtn.textContent = p.sittingOut ? 'Bring In' : 'Sit Out';
+    sitBtn.dataset.sitOut = String(Boolean(p.sittingOut));
+    sitBtn.textContent = p.sittingOut ? buttonText('bringIn', 'Bring In') : buttonText('sitOut', 'Sit Out');
     sitBtn.onclick = () => socket.emit('admin:sitout', { playerId: p.id, sitOut: !p.sittingOut });
     row.appendChild(sitBtn);
 
@@ -709,13 +748,22 @@ function confirmAction(message, label, accept) {
   title.textContent = message;
   const cancel = document.createElement('button');
   cancel.className = 'btn';
-  cancel.textContent = 'Cancel';
+  cancel.textContent = buttonText('cancel', 'Cancel');
   cancel.onclick = () => dialog.close();
   const action = document.createElement('button');
   action.className = 'btn warn';
   action.textContent = label;
-  action.onclick = () => { dialog.close(); accept(); };
-  dialog.onclose = () => dialog.remove();
+  const unregister = typeof registerConfirmDialog === 'function'
+    ? registerConfirmDialog(dialog, action) : () => {};
+  action.onclick = () => {
+    unregister();
+    dialog.close();
+    accept();
+  };
+  dialog.onclose = () => {
+    unregister();
+    dialog.remove();
+  };
   dialog.append(title, cancel, action);
   document.body.appendChild(dialog);
   dialog.showModal();

@@ -15,6 +15,15 @@ function formatStack(chips) {
   return n.toLocaleString('en-US');
 }
 
+// Safe customization hook (custom.js is optional so unit tests can load table-ui.js standalone).
+function uiText(key, fallback, vars) {
+  if (typeof formatCustom === 'function') return formatCustom(key, fallback, vars);
+  return typeof customLabel === 'function' ? customLabel(key, fallback) : fallback;
+}
+function uiBrand(key, fallback) {
+  return typeof customBrand === 'function' ? customBrand(key, fallback) : fallback;
+}
+
 function renderSeats(s, winSet) {
   const table = document.getElementById('table');
   const hero = s.players.findIndex(p => p.id === s.youId);
@@ -28,8 +37,14 @@ function renderSeats(s, winSet) {
     seat.classList.toggle('active', !s.paused && p.id === s.currentTurn);
     seat.classList.toggle('folded', p.folded || p.sittingOut);
     seat.classList.toggle('mine', i === 0);
-    const status = p.leaving ? 'Leaving' : !p.connected ? 'Offline' : p.folded ? 'Folded' :
-      p.allIn ? 'All-in' : p.sittingOut ? 'Out' : p.bet ? 'Bet ' + p.bet : '';
+    seat.dataset.player = p.id;
+    const status = p.leaving ? uiText('statusLeaving', 'Leaving')
+      : !p.connected ? uiText('statusOffline', 'Offline')
+      : p.folded ? uiText('statusFolded', 'Folded')
+      : p.allIn ? uiText('statusAllIn', 'All-in')
+      : p.sittingOut ? uiText('statusOut', 'Out')
+      : p.bet ? uiText('statusBet', 'Bet ' + p.bet, { amount: p.bet })
+      : '';
     seat.title = p.name + (p.id === s.hostId ? ' · Host' : '') + ' · ' + p.stack + ' chips';
     const label = document.createElement('div');
     label.className = 'seat-label';
@@ -37,6 +52,7 @@ function renderSeats(s, winSet) {
     avatar.className = 'avatar';
     avatar.textContent = Array.from(p.name)[0].toUpperCase();
     avatar.style.setProperty('--hue', (s.players.indexOf(p) * 83 + 159) % 360);
+    if (typeof applyAvatar === 'function') applyAvatar(avatar, p.id);
     const identity = document.createElement('div');
     identity.className = 'identity';
     const title = document.createElement('span');
@@ -75,6 +91,7 @@ function renderSeats(s, winSet) {
     }
     table.append(seat);
   }
+  if (typeof refreshClockNow === 'function') refreshClockNow();
 }
 
 // Raise-to total = current price plus a fraction of the pot after matching.
@@ -86,15 +103,16 @@ function potRaise(s, fraction) {
 }
 
 function betActionLabel(toCall) {
-  return toCall > 0 ? 'Raise' : 'Bet';
+  return toCall > 0 ? uiText('raise', 'Raise') : uiText('bet', 'Bet');
 }
 
 function confirmRaiseLabel(amount, currentBet, maxRaiseTo) {
-  if (amount == null || String(amount).trim() === '') return currentBet === 0 ? 'Bet' : 'Raise to';
+  const emptyLabel = currentBet === 0 ? uiText('bet', 'Bet') : uiText('raiseTo', 'Raise to');
+  if (amount == null || String(amount).trim() === '') return emptyLabel;
   const n = Number(amount);
-  if (!Number.isFinite(n)) return currentBet === 0 ? 'Bet' : 'Raise to';
-  if (n >= maxRaiseTo) return 'All-in ' + formatStack(maxRaiseTo);
-  return (currentBet === 0 ? 'Bet ' : 'Raise to ') + formatStack(n);
+  if (!Number.isFinite(n)) return emptyLabel;
+  if (n >= maxRaiseTo) return uiText('allInConfirm', 'All-in') + ' ' + formatStack(maxRaiseTo);
+  return emptyLabel + ' ' + formatStack(n);
 }
 
 function stepRaise(current, delta, min, max) {
@@ -108,14 +126,14 @@ function preActionOptions(s, me) {
   const toCall = Math.max(0, s.currentBet - me.bet);
   if (toCall === 0) {
     return [
-      { key: 'check-fold', label: 'Check / Fold' },
-      { key: 'check', label: 'Check' },
+      { key: 'check-fold', label: uiText('preCheckFold', 'Check / Fold') },
+      { key: 'check', label: uiText('preCheck', 'Check') },
     ];
   }
   const callAmt = Math.min(toCall, me.stack);
   return [
-    { key: 'check-fold', label: 'Fold' },
-    { key: 'call', label: 'Call ' + formatStack(callAmt), expectedCall: callAmt },
+    { key: 'check-fold', label: uiText('preFold', 'Fold') },
+    { key: 'call', label: uiText('preCall', 'Call') + ' ' + formatStack(callAmt), expectedCall: callAmt },
   ];
 }
 
@@ -180,11 +198,16 @@ function displayTurn(s, me) {
   }
   lastTurn = tag;
   document.body.classList.toggle('my-turn', mine);
-  const message = s.paused ? 'Paused' : s.ended ? 'Game over' :
-    actor ? mine ? 'Your turn' : actor.name + ' to act' :
-    !s.started ? 'Waiting to start' : s.showdownResult ? 'Hand complete' : 'Between hands';
+  const message = s.paused ? uiText('paused', 'Paused')
+    : s.ended ? uiText('gameOver', 'Game over')
+    : actor ? mine ? uiText('yourTurn', 'Your turn') : uiText('playerToAct', actor.name + ' to act', { name: actor.name })
+    : !s.started ? uiText('waitingToStart', 'Waiting to start')
+    : s.showdownResult ? uiText('handComplete', 'Hand complete')
+    : uiText('betweenHands', 'Between hands');
   document.getElementById('turnIndicator').textContent = message;
-  document.title = (mine ? 'Your turn · ' : '') + 'PokerPls · ' + s.roomCode;
+  const appName = uiBrand('appName', 'PokerPls');
+  const prefix = uiBrand('yourTurnTabPrefix', 'Your turn · ');
+  document.title = (mine ? prefix : '') + appName + ' · ' + s.roomCode;
 }
 
 function syncDrawer() {
@@ -225,7 +248,8 @@ function bindTableTools() {
     const me = state.players.find(p => p.id === state.youId);
     const send = () => socket.emit('player:sitout', { sitOut: !me.sittingOut });
     if (state.inHand && me.inHand && !me.sittingOut && !me.folded && !me.allIn)
-      confirmAction('Sitting out folds this hand.', 'Fold and sit out', send);
+      confirmAction(uiText('sitOutHandMsg', 'Sitting out folds this hand.'),
+        uiText('sitOutHandConfirm', 'Fold and sit out'), send);
     else send();
   };
   document.getElementById('revealBtn').onclick = () => socket.emit('player:reveal');
@@ -260,7 +284,10 @@ function bindTableTools() {
   const menuBtn = document.getElementById('menuBtn');
   const menuDialog = document.getElementById('tableMenu');
   if (menuBtn && menuDialog) {
-    menuBtn.onclick = () => menuDialog.showModal();
+    menuBtn.onclick = () => {
+      menuDialog.showModal();
+      if (typeof loadAvatarGalleryThumbnails === 'function') loadAvatarGalleryThumbnails();
+    };
     menuDialog.onclick = (e) => { if (e.target === menuDialog) menuDialog.close(); };
   }
   const menuClose = document.getElementById('menuClose');
@@ -279,7 +306,7 @@ function bindTableTools() {
   const sound = document.getElementById('soundBtn');
   function updateSound() {
     sound.setAttribute('aria-pressed', String(soundEnabled));
-    sound.textContent = soundEnabled ? 'Sound on' : 'Sound off';
+    sound.textContent = soundEnabled ? uiText('soundOn', 'Sound on') : uiText('soundOff', 'Sound off');
   }
   async function unlock() {
     if (!soundEnabled) return;
@@ -314,9 +341,10 @@ function clockView(clock, bank, elapsed) {
     phaseMs: regular || reserve, offlineFirst: offline < regular + reserve };
 }
 
-let clockInterval, announcedTurn, announcedBank, announcedLow;
+let clockInterval, announcedTurn, announcedBank, announcedLow, refreshClockNow = null;
 function renderClock(s, clock = s.clock, bank) {
   clearInterval(clockInterval);
+  refreshClockNow = null;
   const el = id => document.getElementById(id);
   const strip = el('clockStrip');
   const me = s.players.find(p => p.id === s.youId);
@@ -331,8 +359,6 @@ function renderClock(s, clock = s.clock, bank) {
   const mine = actor.id === s.youId;
   const label = mine ? 'You' : actor.name;
   const started = performance.now();
-  const seat = document.querySelector('.seat.active');
-  const balance = el('bank-' + actor.id);
   if (announcedTurn !== clock.number) {
     announcedTurn = clock.number;
     announcedBank = announcedLow = false;
@@ -355,10 +381,13 @@ function renderClock(s, clock = s.clock, bank) {
     else if (offlineFirst) notes.push('Offline · Auto-' + action + ' in ' + seconds(left));
     el('clockNote').textContent = notes.join(' · ');
     const phaseMax = spending ? 60000 : 30000;
+    // Re-query the live DOM so cosmetic seat re-renders never leave a detached reference.
+    const seat = document.querySelector?.('.seat.active');
     seat?.style.setProperty('--progress', (Math.min(phaseMs, left) / phaseMax * 100) + '%');
     seat?.classList.toggle('urgent', low);
     const text = 'Bank ' + seconds(reserve);
     if (mine) el('myBank').textContent = text;
+    const balance = el('bank-' + actor.id);
     if (balance) {
       balance.textContent = text;
       for (const button of balance.parentNode.querySelectorAll('button'))
@@ -379,6 +408,7 @@ function renderClock(s, clock = s.clock, bank) {
       if (mine) chime();
     }
   }
+  refreshClockNow = paint;
   paint();
   if (!s.paused) clockInterval = setInterval(paint, 200);
 }

@@ -4,3 +4,13 @@ coverage/
 FUTURE_UPDATES.MD
 CLAUDE.MD
 data/
+# Defensive exclusions against accidental in-repo personal customization files.
+custom.local.json
+public/custom.local.json
+public/custom/config.local.js
+public/custom/local/
+public/custom/avatars/
+public/custom/backgrounds/
+public/custom/taunts/
+public/custom/sounds/
+CUSTOMIZATION_HANDOFF.md

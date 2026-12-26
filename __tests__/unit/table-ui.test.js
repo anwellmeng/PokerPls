@@ -97,6 +97,83 @@ test('unsupported audio leaves the table usable and the sound toggle off', async
   expect(notes).toHaveLength(0);
 });
 
+test('renderClock updates the live active seat after renderSeats replaces the table', () => {
+  jest.useFakeTimers();
+  try {
+    const makeSeat = () => {
+      const props = {};
+      const classes = new Set();
+      return {
+        props,
+        style: { setProperty: (k, v) => { props[k] = v; } },
+        classList: {
+          toggle: (k, force) => { if (force) classes.add(k); else classes.delete(k); },
+          contains: (k) => classes.has(k),
+        },
+      };
+    };
+    const elements = {};
+    const tableChildren = [];
+    const makeEl = (tag) => {
+      const classes = new Set();
+      return {
+        tag, style: { setProperty() {} }, textContent: '', dataset: {},
+        parentNode: { querySelectorAll: () => [] },
+        classList: {
+          toggle: (k, force) => { if (force) classes.add(k); else classes.delete(k); },
+          contains: (k) => classes.has(k),
+        },
+        append(...kids) { if (tag === 'table') tableChildren.push(...kids); },
+        replaceChildren() { tableChildren.length = 0; },
+        setAttribute() {},
+      };
+    };
+    let activeSeat = makeSeat();
+    const document = {
+      body: { classList: { toggle: jest.fn() } },
+      addEventListener: jest.fn(),
+      createElement: () => makeEl('div'),
+      getElementById: id => elements[id] ||= makeEl(id === 'table' ? 'table' : 'div'),
+      querySelector: sel => (sel === '.seat.active' ? activeSeat : null),
+    };
+    const ui = {
+      document,
+      localStorage: { getItem: () => null, setItem() {} },
+      window: {},
+      setInterval,
+      clearInterval,
+      performance: { now: () => Date.now() },
+      showToast: jest.fn(),
+    };
+    vm.runInNewContext(source, ui);
+
+    const state = {
+      youId: 'a', paused: false, ended: false, currentBet: 10, currentTurn: 'a',
+      players: [{ id: 'a', name: 'Alex', stack: 1000, bet: 0, timeBankMs: 0, connected: true, inHand: true, hole: [] }],
+      clock: { number: 1, actorId: 'a', regularMs: 12000, offlineMs: null },
+    };
+    ui.renderClock(state);
+    expect(activeSeat.props['--progress']).toBe('40%');
+    expect(activeSeat.classList.contains('urgent')).toBe(false);
+
+    // Simulate renderSeats() detaching old seat and inserting a brand new active seat.
+    const oldSeat = activeSeat;
+    jest.advanceTimersByTime(3000);
+    activeSeat = makeSeat();
+    ui.renderSeats(state);
+
+    expect(oldSeat.props['--progress']).toBe('30%');
+    expect(activeSeat.props['--progress']).toBe('30%');
+    expect(activeSeat.classList.contains('urgent')).toBe(true);
+
+    jest.advanceTimersByTime(2000);
+    expect(oldSeat.props['--progress']).toBe('30%');
+    expect(activeSeat.props['--progress']).toMatch(/^23\./);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('local clock display rounds only at presentation and respects earlier offline deadline', () => {
   const { ui } = loadUI();
   const clock = { regularMs: 60000, offlineMs: null };

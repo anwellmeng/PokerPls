@@ -6,7 +6,7 @@ const vm = require('vm');
 const {createChat} = require('../../lib/table-chat');
 const source = fs.readFileSync(path.resolve(__dirname, '../../public/chat.js'), 'utf8');
 
-function setup() {
+function setup(custom) {
   const elements = {};
   function node() {
     return {
@@ -22,7 +22,7 @@ function setup() {
   const document = {getElementById: id => elements[id] ||= node(),
     createElement: node, createTextNode:textContent => ({textContent})};
   const state = {youId:'me',players:[{id:'me'}]};
-  const ui = {document,state};
+  const ui = {document,state,POKERPLS_CUSTOM:custom};
   vm.runInNewContext(source,ui);
   const callbacks = {};
   const chat = createChat();
@@ -98,4 +98,26 @@ test('no offline send or automatic replay, literal text, unread count and immedi
   view.update(state);
   callbacks['chat:message'](message(2));
   expect(chatLog.children).toHaveLength(0);
+});
+
+test('quick chat sends through chat:send while preserving a typed draft and clears on revoke', () => {
+  const {elements,view,callbacks,state,socket} = setup();
+  const {quickChat,chatInput,chatLog} = elements;
+  view.setQuickChat(['Nice hand', 'Good luck'], 'Lines');
+  expect(quickChat.hidden).toBe(false);
+  const [,first] = quickChat.children;
+  expect(first.disabled).toBe(true);
+  view.update(state);
+  expect(first.disabled).toBe(false);
+  chatInput.value = 'half typed';
+  first.onclick();
+  expect(chatInput.value).toBe('half typed');
+  expect(chatLog.children[0].children[1].textContent).toBe('  Nice hand');
+  callbacks.disconnect();
+  expect(first.disabled).toBe(true);
+  first.onclick();
+  expect(socket.emit.mock.calls.filter(([name])=>name==='chat:send')).toHaveLength(1);
+  view.setQuickChat([], '');
+  expect(quickChat.hidden).toBe(true);
+  expect(chatInput.value).toBe('half typed');
 });
